@@ -192,7 +192,7 @@ function simulate(){
    else{
     if(s==='Y'&&commit[next]===0)commit[next]=v*v/(2*DEC)>d-1?1:-1;
     const toGreen=s==='R'?CYC-mod(t-gs(next),CYC):99;
-    if(commit[next]!==1&&!(v>0.5&&toGreen<d/v-0.2))vAllow=Math.min(v0,Math.sqrt(2*DEC*Math.max(d-1,0)));
+    if(commit[next]!==1&&!(v>0.5&&toGreen<d/v-0.2))vAllow=Math.min(v0,Math.sqrt(2*DEC*Math.max(d-6,0)));
    }
   }
   v=v>vAllow?vAllow:Math.min(vAllow,v+ACC*dt);
@@ -231,16 +231,16 @@ function drawRoad(){
  c.clearRect(0,0,w,h);
  const rh=46,ry=Math.max(h*0.58,44+64+rh/2);
  c.strokeStyle=LINE;c.lineWidth=1.5;c.font='600 14px "Barlow Condensed",sans-serif';
- const sw=Math.max(18,60*sx);
- X.forEach((x,i)=>{c.fillStyle='rgba(4,30,60,.55)';c.fillRect(px(x)-sw/2,34,sw,h-34);c.beginPath();c.moveTo(px(x)-sw/2,34);c.lineTo(px(x)-sw/2,ry-rh/2);c.moveTo(px(x)+sw/2,34);c.lineTo(px(x)+sw/2,ry-rh/2);c.moveTo(px(x)-sw/2,ry+rh/2);c.lineTo(px(x)-sw/2,h);c.moveTo(px(x)+sw/2,ry+rh/2);c.lineTo(px(x)+sw/2,h);c.stroke()});
+ const sw=Math.max(12,60*sx),scx=x=>px(x)+3+sw/2+Math.max(0,10*sx);
+ X.forEach((x0,i)=>{const x=scx(x0);c.fillStyle='rgba(4,30,60,.55)';c.fillRect(x-sw/2,34,sw,h-34);c.beginPath();c.moveTo(x-sw/2,34);c.lineTo(x-sw/2,ry-rh/2);c.moveTo(x+sw/2,34);c.lineTo(x+sw/2,ry-rh/2);c.moveTo(x-sw/2,ry+rh/2);c.lineTo(x-sw/2,h);c.moveTo(x+sw/2,ry+rh/2);c.lineTo(x+sw/2,h);c.stroke()});
  c.beginPath();c.moveTo(0,ry-rh/2);c.lineTo(w,ry-rh/2);c.moveTo(0,ry+rh/2);c.lineTo(w,ry+rh/2);c.stroke();
  c.setLineDash([10,10]);c.beginPath();c.moveTo(0,ry);c.lineTo(w,ry);c.strokeStyle='rgba(255,194,61,.5)';c.stroke();c.setLineDash([]);
  const t=tNow,pos=run?posAt(run,t):[0,0,fps(P.mph)];
  X.forEach((x,i)=>{
-  const s=state(i,t),bx=px(x)-sw/2-6;
+  const s=state(i,t),bx=px(x)+1.5;
   c.strokeStyle=INK;c.lineWidth=3;c.beginPath();c.moveTo(bx,ry+rh/2-2);c.lineTo(bx,ry-2);c.stroke();
   c.lineWidth=1.5;
-  const hx=px(x)-sw/2-22,hy=ry-rh/2-64;
+  const hx=bx-16,hy=ry-rh/2-64;
   c.fillStyle='#062142';c.strokeStyle=INK;c.fillRect(hx,hy,16,46);c.strokeRect(hx,hy,16,46);
   c.beginPath();c.moveTo(hx+8,hy+46);c.lineTo(hx+8,ry-rh/2);c.stroke();
   ['R','Y','G'].forEach((k,j)=>{c.beginPath();c.arc(hx+8,hy+8+j*15,5.2,0,7);c.fillStyle=s===k?COL[k]:'#123457';c.fill();if(s===k){c.shadowColor=COL[k];c.shadowBlur=12;c.fill();c.shadowBlur=0}});
