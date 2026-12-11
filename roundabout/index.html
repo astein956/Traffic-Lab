@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roundabout vs Signal</title>
+<meta name="claude:search" content="A playable side-by-side traffic simulation drawn like a blueprint: a single-lane roundabout and a traffic signal handle the exact same cars. Pick a time of day or move the demand, main-street share and left-turn sliders, then compare delay, level of service, queues, how many drivers had to stop, and the 32 versus 8 conflict points. A traffic engineering explainer and intersection-design sandbox.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a traffic engineer's plan sheet that happens to be alive; a fair fight, plainly refereed.
+   IDEA: two blueprint plan views on one sheet, same traffic, different geometry.
+   PICTURE: roundabout and signal side by side, cars moving, conflict points as an overlay.
+   COLOUR and TYPE: blueprint blue field, white linework; signal red, amber, green as the only hues. Barlow Condensed + Barlow.
+   LAYOUT: title block, twin plans with live readouts, controls, scoreboard, field notes. */
+:root{color-scheme:dark;--bg:#0c3a6b;--ink:#eaf3ff;--dim:#a9c3e3;--line:rgba(220,236,255,.55);--grid:rgba(190,220,255,.09);--red:#ff5a4a;--amb:#ffc23d;--grn:#3ee08f;--cy:#7fd6ff}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip;
+ background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1280px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:28px;margin-bottom:12px}h3{font-size:21px;margin-bottom:6px}
+.tb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;border:1.5px solid var(--line);padding:16px 20px;align-items:end}
+.tb p{margin:6px 0 0;color:var(--dim);max-width:62ch}
+.sheet{border-left:1.5px solid var(--line);padding-left:16px;font-family:"Barlow Condensed";color:var(--dim);font-size:15px;line-height:1.35;text-align:right}
+.sheet b{display:block;color:var(--ink);font-size:30px}
+.morse{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:14px 0 0;opacity:.8}
+.morse i{display:block;height:4px;background:var(--amb);border-radius:2px}.morse i.d{width:4px}.morse i.h{width:14px}.morse i.g{width:10px;background:none}
+.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px}
+.fig{position:relative;aspect-ratio:1/1;border:1.5px solid var(--line);background:rgba(4,30,60,.35)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
+.tag b,.tag span{background:rgba(6,28,56,.85);border:1px solid var(--line);padding:3px 10px}
+.tag b{font:700 19px "Barlow Condensed"}.tag span{font:600 17px "Barlow Condensed";white-space:nowrap}
+.ctl{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 28px;margin-top:18px;align-items:start}
+.presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1.5px solid var(--line)}
+.presets button{min-height:56px;background:none;border:0;color:var(--ink);font:600 17px/1.1 "Barlow Condensed";cursor:pointer;padding:6px}
+.presets button+button{border-left:1.5px solid var(--line)}
+.presets button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.presets small{display:block;font:500 13px Barlow;opacity:.75}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+label.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px}
+label.sl output{font-family:"Barlow Condensed";font-size:18px;white-space:nowrap}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:var(--amb)}
+.sliders{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{min-height:44px;padding:0 14px;background:none;border:1.5px solid var(--line);color:var(--ink);font:600 16px "Barlow Condensed";cursor:pointer}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn.go{background:var(--amb);color:#1a1300;border-color:var(--amb)}
+.timing{color:var(--dim);font-size:15px;margin-top:10px}
+.take{font-size:19px;border-left:4px solid var(--amb);padding:6px 14px;margin:0 0 16px;max-width:75ch}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.card{border:1.5px solid var(--line);padding:14px 16px;background:rgba(4,30,60,.35)}
+.card .q{color:var(--dim);font-size:14px;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:5.6em minmax(0,1fr) 4.4em;align-items:center;gap:8px;font-size:15px;margin:6px 0}
+.bar .tr{height:14px;background:rgba(255,255,255,.08)}.bar .fl{height:100%;background:var(--dim);transition:width .3s}
+.bar.w .fl{background:var(--amb)}.bar.w{font-weight:600}
+.bar span:last-child{text-align:right;font-family:"Barlow Condensed";font-size:17px;white-space:nowrap}
+.key{display:flex;gap:16px;flex-wrap:wrap;color:var(--dim);font-size:14px;margin-top:10px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.notes p{margin:0;color:var(--dim)}
+footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
+@media(max-width:760px){.twin,.ctl{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.tb{grid-template-columns:minmax(0,1fr)}.sheet{border-left:0;padding-left:0;text-align:left}.presets{grid-template-columns:repeat(2,minmax(0,1fr))}.presets button:nth-child(3){border-left:0}.presets button:nth-child(n+3){border-top:1.5px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){.bar .fl{transition:none}}
+</style>
+</head>
+<body>
+<div class="band">
+ <header class="tb">
+  <div>
+   <h1>Roundabout vs signal: same cars, different circle</h1>
+   <p>Both intersections get the exact same drivers at the exact same moments. Change the time of day and see which design keeps people moving, and which one keeps them safe.</p>
+   <div class="morse" id="m1" aria-label="Morse code for ROUND"></div>
+  </div>
+  <div class="sheet">Andrew on Traffic<b>RB-1</b>Intersection control comparison<br>Scale: playable</div>
+ </header>
+
+ <section class="twin">
+  <div class="fig" id="fa"><canvas id="ca" aria-label="Roundabout plan view with moving cars"></canvas><div class="tag"><b>Roundabout</b><span id="ta">0 s</span></div></div>
+  <div class="fig" id="fb"><canvas id="cb" aria-label="Signalized intersection plan view with moving cars"></canvas><div class="tag"><b>Traffic signal</b><span id="tb">0 s</span></div></div>
+ </section>
+ <div class="key" id="key" hidden><span><i style="background:#ff5a4a"></i>Crossing conflict (the T-bone kind)</span><span><i style="background:#ffc23d"></i>Merging</span><span><i style="background:#7fd6ff"></i>Diverging</span></div>
+
+ <section class="ctl">
+  <div>
+   <div class="presets" role="group" aria-label="Time of day">
+    <button data-p="0">3 AM<small>empty roads</small></button>
+    <button data-p="1">Lunch<small>steady</small></button>
+    <button data-p="2">Rush hour<small>busy, balanced</small></button>
+    <button data-p="3">Game day<small>one street floods</small></button>
+   </div>
+   <div class="row">
+    <button class="btn" data-sp="1" aria-pressed="true">Real time</button>
+    <button class="btn" data-sp="4" aria-pressed="false">4×</button>
+    <button class="btn" data-sp="16" aria-pressed="false">16×</button>
+    <button class="btn go" id="hour">Run a full hour</button>
+    <button class="btn" id="cp" aria-pressed="false">Show conflict points</button>
+   </div>
+   <p class="timing" id="timing"></p>
+  </div>
+  <div class="sliders">
+   <label class="sl">Cars entering the intersection<output id="o-tot"></output><input type="range" id="tot" min="100" max="2200" step="50" value="1000"></label>
+   <label class="sl">Share on the main street (north–south)<output id="o-main"></output><input type="range" id="main" min="50" max="85" step="5" value="60"></label>
+   <label class="sl">Drivers turning left<output id="o-left"></output><input type="range" id="left" min="5" max="45" step="5" value="20"></label>
+  </div>
+ </section>
+</div>
+
+<section class="band">
+ <h2>The scoreboard</h2>
+ <p class="take" id="take">Let it run for a few minutes, or press Run a full hour.</p>
+ <div class="score" id="score"></div>
+</section>
+
+<section class="band">
+ <h2>Field notes</h2>
+ <div class="notes">
+  <div><h3>Why the roundabout wins at 3 AM</h3><p>A signal makes you stop for a red even when nobody is coming. A roundabout only asks you to yield, so on light traffic most drivers roll straight through. Watch the "had to stop" bar.</p></div>
+  <div><h3>Why the signal can win on game day</h3><p>When one street floods, the circulating stream never leaves gaps for the side street, and its queue grows without limit. A signal forces turns: everyone gets a slice of green, even if the slice is unfair.</p></div>
+  <div><h3>32 vs 8</h3><p>A four-leg intersection has 32 conflict points, 16 of them crossing paths where T-bone and head-on crashes happen. A single-lane roundabout has 8, none of them crossing, and everyone is moving around 15 to 20 mph. FHWA counts roundabouts as a proven safety countermeasure for exactly this reason.</p></div>
+  <div><h3>How this is scored</h3><p>Delay is travel time minus free-flow time at 30 mph, so the slow-down to circle counts against the roundabout. Letter grades use the HCM thresholds for each control type: roundabouts are graded like stop control, which is stricter. One lane per approach, plus a left-turn pocket at the signal so left-turners don't block through traffic. No pedestrians. The signal is fixed-time, set by Webster's formula; a roundabout's yield uses a 4.9 s critical gap and 2.8 s follow-up, close to HCM values.</p></div>
+ </div>
+</section>
+
+<footer class="band"><div class="morse" id="m2" aria-label="Morse code for 73, best regards"></div><p>Sheet RB-1 of the Andrew on Traffic lab. See also sheet LT-1, The Left Turn.</p></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const MORSE={D:'-..',N:'-.',O:'---',R:'.-.',U:'..-',3:'...--',7:'--...'};
+const morse=(el,w)=>{el.innerHTML=[...w].map(c=>[...MORSE[c]].map(x=>`<i class="${x==='.'?'d':'h'}"></i>`).join('')+'<i class="g"></i>').join('')};
+morse($('#m1'),'ROUND');morse($('#m2'),'73');
+
+const PRE=[[150,60,15],[900,60,20],[1700,60,20],[2100,85,30]];
+const P={tot:1000,main:60,left:20},RIGHT=15,VMAX=13.4,VTURN=8,VRING=7.5,RR=15,FAR=120,TC=4.4,TCR=4.9,TF=2.8,POCKET=45;
+const rng=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const mkPath=pts=>{const s=[0];for(let i=1;i<pts.length;i++)s.push(s[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+ return{pts,s,len:s[s.length-1],at(d){let i=1;while(i<s.length-1&&s[i]<d)i++;const f=Math.max(0,Math.min(1,(d-s[i-1])/(s[i]-s[i-1]||1))),a=pts[i-1],b=pts[i];return{x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,ang:Math.atan2(b[1]-a[1],b[0]-a[0])}}}};
+const seg=(a,b,n=30)=>Array.from({length:n+1},(_,i)=>[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]);
+const bez=(p0,p1,p2,n=24)=>Array.from({length:n+1},(_,i)=>{const t=i/n,u=1-t;return[u*u*p0[0]+2*u*t*p1[0]+t*t*p2[0],u*u*p0[1]+2*u*t*p1[1]+t*t*p2[1]]});
+const U=[[0,1],[1,0],[0,-1],[-1,0]],ALPHA=U.map(u=>Math.atan2(u[1],u[0])),OFF=1.8;
+const inPt=(i,d)=>{const[ux,uy]=U[i];return[ux*d-uy*OFF,uy*d+ux*OFF]},outPt=(i,d)=>{const[ux,uy]=U[i];return[ux*d+uy*OFF,uy*d-ux*OFF]};
+const offPt=(i,d,o)=>{const[ux,uy]=U[i];return[ux*d-uy*o,uy*d+ux*o]},SI=4,SO=2.2,SB=12,inS=(i,d)=>offPt(i,d,SI),outS=(i,d)=>offPt(i,d,-SO);
+const DEST={R:i=>(i+3)%4,T:i=>(i+2)%4,L:i=>(i+1)%4};
+const isect=(p,d,q,e)=>{const den=d[0]*e[1]-d[1]*e[0];if(Math.abs(den)<1e-6)return[(p[0]+q[0])/2,(p[1]+q[1])/2];const t=((q[0]-p[0])*e[1]-(q[1]-p[1])*e[0])/den;return[p[0]+d[0]*t,p[1]+d[1]*t]};
+const wrap=a=>((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+
+// signal geometry
+const SP={},STOP=FAR-SB;
+for(let o=0;o<4;o++)for(const t of'RTL'){const j=DEST[t](o),B=inS(o,SB),C=outS(j,SB),ctrl=isect(B,[-U[o][0],-U[o][1]],C,U[j]);
+ const p=mkPath([...seg(inS(o,FAR),B,40),...bez(B,ctrl,C).slice(1),...seg(C,outS(j,FAR),40).slice(1)]);
+ let h=STOP,best=1e9;for(let d=STOP;d<STOP+30;d+=.25){const q=p.at(d),r=Math.hypot(q.x,q.y);if(r<best){best=r;h=d}}
+ p.hold=t==='L'?h-1:0;SP[o+t]=p}
+// roundabout geometry
+const YD=RR+7,LY=FAR-YD,DPH=.42,PHE=ALPHA.map(a=>a+DPH),PHX=ALPHA.map(a=>a-DPH);
+const RAPP=[0,1,2,3].map(o=>mkPath(seg(inPt(o,FAR),inPt(o,YD),40)));
+const REXIT=[0,1,2,3].map(j=>mkPath([...seg([RR*Math.cos(PHX[j]),RR*Math.sin(PHX[j])],outPt(j,YD),8),...seg(outPt(j,YD),outPt(j,FAR),40).slice(1)]));
+const FFS=[0,1,2,3].map(o=>({}));for(let o=0;o<4;o++)for(const t of'RTL')FFS[o][t]=SP[o+t].len/VMAX;
+
+function demand(){const m=P.main/100,v=[P.tot*m/2,P.tot*(1-m)/2,P.tot*m/2,P.tot*(1-m)/2];return v}
+function webster(){const v=demand(),s=1450,y1=Math.max(v[0],v[2])/s,y2=Math.max(v[1],v[3])/s,Y=y1+y2,L=10;
+ let C=Y>=.92?120:Math.max(60,Math.min(120,(1.5*L+5)/(1-Y)));C=Math.round(C);const g=C-12,g1=Math.max(10,Math.round(g*y1/(Y||1))),g2=Math.max(10,g-g1);return{C:g1+g2+12,g1,g2}}
+let TIM=webster();
+function sig(o,t){const{C,g1,g2}=TIM,ns=o%2===0;t%=C;
+ if(ns)return t<g1?'G':t<g1+4?'Y':'R';const s=g1+6;return t>=s&&t<s+g2?'G':t>=s+g2&&t<s+g2+4?'Y':'R'}
+
+function Sim(kind,seed){const s={kind,T:0,app:[],ring:[],out:[],n:0,d:0,stops:0,maxQ:0,q:[0,0,0,0]};
+ for(let o=0;o<4;o++){const r=rng(seed+o*97);s.app.push({o,r,next:0,pend:[],cars:[]})}
+ for(const a of s.app)a.next=-Math.log(1-a.r())*3600/Math.max(1,demand()[a.o]);return s}
+
+function spawn(s,a){const v=demand()[a.o];if(v<1){a.next=s.T+5;return}
+ while(s.T>=a.next){const u=a.r()*100,t=u<P.left?'L':u<P.left+RIGHT?'R':'T';a.pend.push({t0:a.next,t});a.next+=-Math.log(1-a.r())*3600/v}
+ const last=a.cars[a.cars.length-1];if(a.pend.length&&(!last||last.s>8)){const p=a.pend.shift();a.cars.push({s:0,v:last?Math.min(VMAX,last.v+1):VMAX,t0:p.t0,t:p.t,o:a.o,entered:false,cleared:p.t!=='L',stopped:false})}}
+
+function oppClear(s,o,t){const A=s.app[(o+2)%4],ind=sig((o+2)%4,t);
+ for(const c of A.cars){if(c.t==='L')continue;const d=STOP+8-c.s;if(d<-6)continue;if(!c.entered&&(ind==='R'||ind==='Y'&&c.yd===false))continue;if((d<=4?0:d/Math.max(c.v,3))<TC)return false}
+ for(const c of s.out)if(c.o===(o+2)%4&&c.t!=='L'&&c.s<STOP+14)return false;return true}
+
+function stepSig(s,dt){const t=s.T;
+ for(const a of s.app){spawn(s,a);const ind=sig(a.o,t);let q=a.pend.length;
+  a.cars.sort((x,y)=>y.s-x.s);
+  for(let i=0;i<a.cars.length;i++){const c=a.cars[i],p=SP[c.o+c.t];let lead=null;for(let j=i-1;j>=0;j--){const o=a.cars[j];if((o.t==='L')===(c.t==='L')||o.s<STOP-POCKET){lead=o;break}}let lim=lead?lead.s-7.5:1e9;
+   if(!c.entered){if(ind==='G')c.yd=undefined;let ok=ind==='G';if(ind==='Y'){if(c.yd===undefined)c.yd=STOP-c.s<c.v*1.6;ok=c.yd}
+    if(!ok)lim=Math.min(lim,STOP);if(ok&&c.s>=STOP-.3)c.entered=true}
+   if(c.t==='L'&&c.entered&&!c.cleared){if(oppClear(s,c.o,t))c.cleared=true;else lim=Math.min(lim,p.hold)}
+   const vm=c.s>STOP-12&&c.t!=='T'?VTURN:VMAX,vs=Math.sqrt(7*Math.max(0,lim-c.s-.3));c.v=Math.max(0,Math.min(c.v+2.6*dt,vm,vs));c.s+=c.v*dt;
+   if(c.v<1&&!(c.entered&&c.cleared)){q++;c.stopped=true}}
+  s.q[a.o]=q;s.maxQ=Math.max(s.maxQ,q);
+  a.cars=a.cars.filter(c=>c.s<=STOP+24||(s.out.push(c),false))}
+ for(const c of s.out){c.v=Math.min(VMAX,c.v+2.6*dt);c.s+=c.v*dt}
+ s.out=s.out.filter(c=>{const p=SP[c.o+c.t];if(c.s<p.len)return true;done(s,c,FFS[c.o][c.t]);return false})}
+
+function done(s,c,ff){s.n++;s.d+=Math.max(0,s.T-c.t0-ff);if(c.stopped)s.stops++}
+
+function ringClear(s,o){const pe=PHE[o];
+ for(const r of s.ring){const du=wrap(pe-r.ph)*RR;if(r.ph+du/RR>r.end+1e-3&&du>2)continue;
+  const dd=wrap(r.ph-pe)*RR;if(dd<8)return false;if(du/Math.max(r.v,4)<TCR)return false}return true}
+
+function stepRb(s,dt){
+ for(const a of s.app){spawn(s,a);let q=a.pend.length;
+  for(let i=0;i<a.cars.length;i++){const c=a.cars[i],lead=a.cars[i-1];let lim=lead?lead.s-7.5:1e9;lim=Math.min(lim,LY);
+   const vm=Math.min(VMAX,6+(LY-c.s)*.3),vs=Math.sqrt(7*Math.max(0,lim-c.s-.3));c.v=Math.max(0,Math.min(c.v+2.6*dt,vm,vs));c.s+=c.v*dt;
+   if(c.v<1){q++;c.stopped=true}}
+  const f=a.cars[0];if(f&&f.s>=LY-1.2&&s.T-(a.lastIn||-9)>=TF&&ringClear(s,a.o)){a.cars.shift();a.lastIn=s.T;const arc=wrap(PHX[DEST[f.t](a.o)]-PHE[a.o]);s.ring.push({...f,ph:PHE[a.o],end:PHE[a.o]+arc,b:1,v:Math.max(f.v,3),j:DEST[f.t](a.o)})}
+  s.q[a.o]=q;s.maxQ=Math.max(s.maxQ,q)}
+ for(const r of s.ring){let gap=1e9;for(const o of s.ring)if(o!==r){const d=wrap(o.ph-r.ph)*RR;if(d>0.01&&d<gap)gap=d}
+  const vs=Math.sqrt(6*Math.max(0,gap-7.5));r.v=Math.max(0,Math.min(r.v+2.2*dt,VRING,vs));r.ph+=r.v*dt/RR;r.b=Math.max(0,r.b-r.v*dt/9)}
+ s.ring=s.ring.filter(r=>{if(r.ph<r.end)return true;s.out.push({...r,s:0,ex:true});return false});
+ for(const c of s.out){c.v=Math.min(VMAX,c.v+2.2*dt);c.s+=c.v*dt}
+ s.out=s.out.filter(c=>{if(c.s<REXIT[c.j].len)return true;done(s,c,FFS[c.o][c.t]);return false})}
+
+let sims,seed=5;const reset=()=>{TIM=webster();sims={rb:Sim('rb',seed),sg:Sim('sg',seed)};timing()};
+const step=dt=>{sims.rb.T+=dt;sims.sg.T+=dt;stepRb(sims.rb,dt);stepSig(sims.sg,dt)};
+
+// conflict points
+const CPS={sg:[],rb:[]};
+{const ps=Object.entries(SP);for(let a=0;a<ps.length;a++)for(let b=a+1;b<ps.length;b++){const[ka,pa]=ps[a],[kb,pb]=ps[b];if(ka[0]===kb[0])continue;
+  if(DEST[ka[1]](+ka[0])===DEST[kb[1]](+kb[0]))continue;
+  let hit=null;for(let i=40;i<pa.pts.length-41&&!hit;i++)for(let j=40;j<pb.pts.length-41&&!hit;j++){const p=pa.pts[i-1],q=pa.pts[i],r=pb.pts[j-1],t=pb.pts[j];const d=(q[0]-p[0])*(t[1]-r[1])-(q[1]-p[1])*(t[0]-r[0]);if(!d)continue;
+   const u=((r[0]-p[0])*(t[1]-r[1])-(r[1]-p[1])*(t[0]-r[0]))/d,v=((r[0]-p[0])*(q[1]-p[1])-(r[1]-p[1])*(q[0]-p[0]))/d;if(u>=0&&u<=1&&v>=0&&v<=1)hit=[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u]}
+  if(hit&&!CPS.sg.some(c=>Math.hypot(c.x-hit[0],c.y-hit[1])<.6))CPS.sg.push({x:hit[0],y:hit[1],k:'c'})}
+ for(let i=0;i<4;i++){for(const k of[1.6,-1.6]){CPS.sg.push((([x,y])=>({x,y,k:'d'}))(offPt(i,SB+3,SI+k)));CPS.sg.push((([x,y])=>({x,y,k:'m'}))(offPt(i,SB+3,-SO+k*.6)))}
+  CPS.rb.push({x:RR*Math.cos(PHE[i]),y:RR*Math.sin(PHE[i]),k:'m'},{x:RR*Math.cos(PHX[i]),y:RR*Math.sin(PHX[i]),k:'d'})}}
+let showCP=false;
+
+// drawing
+function View(cv,fig,span){const v={cv,cx:cv.getContext('2d'),W:0,H:0,K:1};const ro=new ResizeObserver(()=>{const r=fig.getBoundingClientRect(),d=devicePixelRatio||1;v.W=r.width;v.H=r.height;cv.width=v.W*d;cv.height=v.H*d;v.cx.setTransform(d,0,0,d,0,0);v.K=Math.min(v.W,v.H)/span});ro.observe(fig);v.ro=ro;return v}
+const VA=View($('#ca'),$('#fa'),70),VB=View($('#cb'),$('#fb'),70);
+const COL={G:'#3ee08f',Y:'#ffc23d',R:'#ff5a4a'};
+const cl=x=>Math.max(0,Math.min(1,x)),lat=c=>c.t==='L'?2.6*cl((c.s-(STOP-POCKET-8))/8)*cl((STOP+6-c.s)/6):0;
+function carS(v,c){const q=SP[c.o+c.t].at(c.s),l=lat(c);const x=q.x-Math.sin(q.ang)*l,y=q.y+Math.cos(q.ang)*l;if(Math.abs(x)<52&&Math.abs(y)<52)car(v,x,y,q.ang,CC[c.t])}
+function car(v,x,y,ang,col){const{cx,K,W,H}=v;cx.save();cx.translate(W/2+x*K,H/2-y*K);cx.rotate(-ang);cx.fillStyle=col;cx.strokeStyle='#062142';cx.fillRect(-2.3*K,-.95*K,4.6*K,1.9*K);cx.strokeRect(-2.3*K,-.95*K,4.6*K,1.9*K);cx.fillStyle='rgba(6,33,66,.55)';cx.fillRect(.4*K,-.75*K,1.1*K,1.5*K);cx.restore()}
+const CC={L:'#ffc23d',T:'#d6e7ff',R:'#9fe8c2'};
+function legs(v,inner,hw=3.8){const{cx,K,W,H}=v,X=x=>W/2+x*K,Y=y=>H/2-y*K;cx.fillStyle='rgba(10,45,85,.9)';cx.fillRect(X(-hw),0,2*hw*K,Y(inner));cx.fillRect(X(-hw),Y(-inner),2*hw*K,H);cx.fillRect(0,Y(hw),X(-inner),2*hw*K);cx.fillRect(X(inner),Y(hw),W,2*hw*K);
+ cx.strokeStyle='rgba(220,236,255,.75)';cx.lineWidth=1.5;cx.beginPath();for(const s of[-hw,hw]){cx.moveTo(X(s),0);cx.lineTo(X(s),Y(inner));cx.moveTo(X(s),Y(-inner));cx.lineTo(X(s),H);cx.moveTo(0,Y(s));cx.lineTo(X(-inner),Y(s));cx.moveTo(X(inner),Y(s));cx.lineTo(W,Y(s))}cx.stroke()}
+function cps(v,list){if(!showCP)return;const{cx,K,W,H}=v;const c={c:'#ff5a4a',m:'#ffc23d',d:'#7fd6ff'};for(const p of list){cx.fillStyle=c[p.k];cx.beginPath();cx.arc(W/2+p.x*K,H/2-p.y*K,.9*K,0,7);cx.fill()}}
+function drawRb(){const v=VA,s=sims.rb,{cx,K,W,H}=v;if(!W)return;const X=x=>W/2+x*K,Y=y=>H/2-y*K;cx.clearRect(0,0,W,H);
+ legs(v,RR+2);cx.fillStyle='rgba(10,45,85,.95)';cx.beginPath();cx.arc(X(0),Y(0),(RR+3.8)*K,0,7);cx.fill();
+ cx.strokeStyle='rgba(220,236,255,.75)';cx.beginPath();cx.arc(X(0),Y(0),(RR+3.8)*K,0,7);cx.stroke();
+ cx.fillStyle='rgba(62,224,143,.12)';cx.beginPath();cx.arc(X(0),Y(0),(RR-3.6)*K,0,7);cx.fill();cx.stroke();
+ cx.setLineDash([3,4]);cx.beginPath();cx.arc(X(0),Y(0),(RR-5.2)*K,0,7);cx.stroke();cx.setLineDash([]);
+ for(let i=0;i<4;i++){const a=inPt(i,RR+4),b=outPt(i,RR+4),c=[U[i][0]*(RR+11),U[i][1]*(RR+11)],m=[(a[0]+b[0])/2*1,(a[1]+b[1])/2];cx.fillStyle='rgba(62,224,143,.18)';cx.beginPath();cx.moveTo(X(m[0]+(a[0]-m[0])*.4),Y(m[1]+(a[1]-m[1])*.4));cx.lineTo(X(m[0]+(b[0]-m[0])*.4),Y(m[1]+(b[1]-m[1])*.4));cx.lineTo(X(c[0]),Y(c[1]));cx.closePath();cx.fill();cx.stroke();
+  const y=inPt(i,YD+.3),y2=[y[0]+U[i][1]*1.5,y[1]-U[i][0]*1.5],y1=[y[0]-U[i][1]*1.5,y[1]+U[i][0]*1.5];cx.setLineDash([4,4]);cx.strokeStyle='#ffc23d';cx.beginPath();cx.moveTo(X(y1[0]),Y(y1[1]));cx.lineTo(X(y2[0]),Y(y2[1]));cx.stroke();cx.setLineDash([]);cx.strokeStyle='rgba(220,236,255,.75)'}
+ for(const a of s.app)for(const c of a.cars){const q=RAPP[a.o].at(c.s);if(Math.abs(q.x)<52&&Math.abs(q.y)<52)car(v,q.x,q.y,q.ang,CC[c.t])}
+ for(const r of s.ring){const rx=RR*Math.cos(r.ph),ry=RR*Math.sin(r.ph),yp=inPt(r.o,YD),x=rx*(1-r.b)+yp[0]*r.b,y=ry*(1-r.b)+yp[1]*r.b,ta=r.ph+Math.PI/2,ia=ALPHA[r.o]+Math.PI;car(v,x,y,r.b>.5?ia+(ta-ia)*(1-r.b):ta,CC[r.t])}
+ for(const c of s.out){const q=REXIT[c.j].at(c.s);if(Math.abs(q.x)<52&&Math.abs(q.y)<52)car(v,q.x,q.y,q.ang,CC[c.t])}
+ cps(v,CPS.rb)}
+function drawSg(){const v=VB,s=sims.sg,{cx,K,W,H}=v;if(!W)return;const X=x=>W/2+x*K,Y=y=>H/2-y*K;cx.clearRect(0,0,W,H);
+ const HW=SI+1.9;legs(v,HW,HW);cx.fillStyle='rgba(10,45,85,.9)';cx.fillRect(X(-HW),Y(HW),2*HW*K,2*HW*K);
+ cx.strokeStyle='rgba(255,194,61,.6)';cx.beginPath();for(let i=0;i<4;i++){const a=offPt(i,SB,-.2),b=offPt(i,60,-.2);cx.moveTo(X(a[0]),Y(a[1]));cx.lineTo(X(b[0]),Y(b[1]))}cx.stroke();
+ cx.setLineDash([4,5]);cx.strokeStyle='rgba(220,236,255,.45)';cx.beginPath();for(let i=0;i<4;i++){const a=offPt(i,SB,2.75),b=offPt(i,SB+POCKET,2.75);cx.moveTo(X(a[0]),Y(a[1]));cx.lineTo(X(b[0]),Y(b[1]))}cx.stroke();cx.setLineDash([]);
+ for(let o=0;o<4;o++){const ind=sig(o,s.T),a=offPt(o,SB,SI+1.8),b=offPt(o,SB,.3);cx.strokeStyle=COL[ind];cx.lineWidth=4;cx.beginPath();cx.moveTo(X(a[0]),Y(a[1]));cx.lineTo(X(b[0]),Y(b[1]));cx.stroke()}cx.lineWidth=1.5;
+ for(const a of s.app)for(const c of a.cars)carS(v,c);
+ for(const c of s.out)carS(v,c);
+ cps(v,CPS.sg)}
+
+const losS=d=>d<=10?'A':d<=20?'B':d<=35?'C':d<=55?'D':d<=80?'E':'F',losR=d=>d<=10?'A':d<=15?'B':d<=25?'C':d<=35?'D':d<=50?'E':'F';
+const avg=s=>s.n?s.d/s.n:0;
+const NM={rb:'Roundabout',sg:'Signal'};
+const MET=[
+ {q:'Average delay per driver',f:s=>avg(s),u:(v,k)=>v||sims[k].n?v.toFixed(0)+' s '+(k==='rb'?losR(v):losS(v)):'–',lo:1},
+ {q:'Drivers who had to stop',f:s=>s.n?s.stops/s.n*100:0,u:v=>v.toFixed(0)+'%',lo:1},
+ {q:'Longest queue on any approach',f:s=>s.maxQ,u:v=>v+(v===1?' car':' cars'),lo:1},
+ {q:'Conflict points',f:s=>s.kind==='rb'?8:32,u:(v,k)=>v+(k==='rb'?' (0 crossing)':' (16 crossing)'),lo:1}];
+function score(){const ks=['rb','sg'];
+ $('#score').innerHTML=MET.map(M=>{const vals=ks.map(k=>M.f(sims[k])),mx=Math.max(1,...vals),win=vals[0]===vals[1]?-1:vals[0]<vals[1]?0:1;
+  return `<div class="card"><div class="q">${M.q}</div>${ks.map((k,i)=>`<div class="bar${i===win?' w':''}"><span>${NM[k]}</span><div class="tr"><div class="fl" style="width:${vals[i]/mx*100}%"></div></div><span>${M.u(vals[i],k)}</span></div>`).join('')}</div>`}).join('');
+ const a=sims.rb,b=sims.sg;if(a.n<15||b.n<15){$('#take').textContent='Let it run for a few minutes, or press Run a full hour.';return}
+ const da=avg(a),db=avg(b),side=Math.max(a.q[1],a.q[3]);let t;
+ if(da<db*.8)t=`At ${P.tot} cars an hour the roundabout wins: ${da.toFixed(0)} s of delay against the signal's ${db.toFixed(0)} s, and only ${(a.stops/a.n*100).toFixed(0)}% of drivers had to stop.`;
+ else if(db<da*.8)t=`At ${P.tot} cars an hour the signal wins on delay, ${db.toFixed(0)} s against ${da.toFixed(0)} s.${side>8?' The side street can\'t find gaps in the circulating flow, and its queue keeps growing.':''} The roundabout still has 24 fewer conflict points.`;
+ else t=`It's close: ${da.toFixed(0)} s at the roundabout, ${db.toFixed(0)} s at the signal. When delay is a tie, the 16 crossing conflicts the roundabout removes decide it.`;
+ $('#take').textContent=t}
+
+function timing(){$('#timing').textContent=`Signal timed by Webster's formula for this demand: ${TIM.C} s cycle, ${TIM.g1} s green for the main street, ${TIM.g2} s for the side street.`}
+const out=()=>{$('#o-tot').textContent=P.tot+' veh/h';$('#o-main').textContent=P.main+'%';$('#o-left').textContent=P.left+'%'};
+['tot','main','left'].forEach(id=>{$('#'+id).oninput=e=>{P[id]=+e.target.value;$$('[data-p]').forEach(b=>b.setAttribute('aria-pressed','false'));out();reset();score()}});
+$$('[data-p]').forEach(b=>b.onclick=()=>{const[t,m,l]=PRE[+b.dataset.p];Object.assign(P,{tot:t,main:m,left:l});$('#tot').value=t;$('#main').value=m;$('#left').value=l;$$('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===b));out();reset();score()});
+$$('[data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;$$('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('#hour').onclick=()=>{const e=sims.rb.T+3600;while(sims.rb.T<e)step(.1);score()};
+$('#cp').onclick=e=>{showCP=!showCP;e.currentTarget.setAttribute('aria-pressed',showCP);$('#key').hidden=!showCP};
+let speed=1;
+for(const id of['tot','main','left'])P[id]=+$('#'+id).value;out();reset();
+
+let last=performance.now(),acc=0,sc=0;
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;acc+=dt*speed;let n=0;while(acc>=.05&&n<400){step(.05);acc-=.05;n++}
+ drawRb();drawSg();const t=sims.sg.T%TIM.C;$('#ta').textContent=`${sims.rb.ring.length} circling`;$('#tb').textContent=`Cycle ${t.toFixed(0)} of ${TIM.C} s`;
+ if((sc+=dt)>1){sc=0;score()}requestAnimationFrame(loop)}
+score();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

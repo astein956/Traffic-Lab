@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catch the Green Wave</title>
+<meta name="claude:search" content="A playable traffic signal mini game drawn like a blueprint plan sheet. Drive one car down a street with four signals, tune the speed, the offset between signals and the block spacing, and try to make every light. A live time-space diagram shows the green band open and close, and runs are scored by stops and travel time. A signal coordination and progression explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Same plan-sheet language as The Left Turn (LT-1) and Roundabout vs signal. */
+:root{color-scheme:dark;--bg:#0c3a6b;--ink:#eaf3ff;--dim:#a9c3e3;--line:rgba(220,236,255,.55);--grid:rgba(190,220,255,.09);--red:#ff5a4a;--amb:#ffc23d;--grn:#3ee08f}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip;
+ background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1280px;margin:0 auto}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:28px;margin-bottom:12px}h3{font-size:21px;margin-bottom:6px}
+.tb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;border:1.5px solid var(--line);padding:16px 20px;align-items:end}
+.tb p{margin:6px 0 0;color:var(--dim);max-width:62ch}
+.sheet{border-left:1.5px solid var(--line);padding-left:16px;font-family:"Barlow Condensed";color:var(--dim);font-size:15px;line-height:1.35;text-align:right}
+.sheet b{display:block;color:var(--ink);font-size:30px}
+.morse{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:14px 0 0;opacity:.8}
+.morse i{display:block;height:4px;background:var(--amb);border-radius:2px}.morse i.d{width:4px}.morse i.h{width:14px}.morse i.g{width:10px;background:none}
+.main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.figs{display:flex;flex-direction:column;gap:14px}
+.fig{position:relative;border:1.5px solid var(--line);background:rgba(4,30,60,.35)}
+.fig canvas{display:block;width:100%}
+#road{height:230px}#tsd{height:360px}
+.tag{position:absolute;top:8px;left:10px;font-family:"Barlow Condensed";font-size:16px;background:rgba(6,28,56,.85);padding:3px 10px;border:1px solid var(--line)}
+.tag.r{left:auto;right:10px}
+.cap{border:1px solid var(--line);background:rgba(6,28,56,.88);padding:8px 12px;font-size:15px;min-height:42px;margin:0}
+.panel{display:flex;flex-direction:column;gap:14px}
+.panel h3{border-bottom:1.5px solid var(--line);padding-bottom:6px}
+label.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px}
+label.sl output{font-family:"Barlow Condensed";font-size:20px;white-space:nowrap}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:var(--amb)}
+.hint{grid-column:1/-1;color:var(--dim);font-size:13.5px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 14px;background:none;border:1.5px solid var(--line);color:var(--ink);font:600 17px "Barlow Condensed";cursor:pointer}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn.go{background:var(--grn);color:#002914;border-color:var(--grn);min-width:9em;font-size:21px}
+.dock{position:sticky;top:0;z-index:10;background:rgba(10,50,96,.94);border-block:1.5px solid var(--line);backdrop-filter:blur(4px)}
+.dock .in{max-width:1280px;margin:0 auto;padding:8px max(4vw,16px);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pbs{display:flex;gap:4px}.pbs .btn{padding:0 10px}
+.kb{color:var(--dim);font-size:14px;margin-left:auto}
+@media(max-width:600px){.kb{display:none}.btn.go{min-width:0;flex:1 1 5em}.dock .btn{padding:0 8px;font-size:16px}.dock .btn.go{font-size:19px}.dock .in{gap:6px;flex-wrap:nowrap}.pbs{gap:2px}}
+.btn.auto{background:var(--amb);color:#1a1300;border-color:var(--amb)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.math{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:15px;border:1.5px solid var(--line);padding:10px 12px;background:rgba(4,30,60,.35)}
+.math b{font-family:"Barlow Condensed";font-size:19px;text-align:right;white-space:nowrap}
+.math .k{color:var(--dim)}
+.score{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px}
+.grade{border:1.5px solid var(--line);padding:16px 18px;background:rgba(4,30,60,.35)}
+.grade .big{font:700 clamp(34px,5vw,48px)/1 "Barlow Condensed"}
+.grade .stars{font-size:28px;letter-spacing:4px;color:var(--amb);margin:6px 0}
+.figsx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.figsx div{border-top:1.5px solid var(--line);padding-top:6px;font-size:13.5px;color:var(--dim)}
+.figsx b{display:block;font:700 26px/1.1 "Barlow Condensed";color:var(--ink)}
+.sigs{display:flex;flex-direction:column;gap:8px}
+.sig{display:grid;grid-template-columns:3.2em minmax(0,1fr) 9em;gap:10px;align-items:center;font-size:15px}
+.sig .nm{font:700 20px "Barlow Condensed"}
+.sig .tr{height:16px;background:rgba(255,255,255,.08);position:relative}
+.sig .fl{position:absolute;inset:0 auto 0 0;background:var(--grn)}
+.sig.stop .fl{background:var(--red)}.sig.slow .fl{background:var(--amb)}
+.sig span:last-child{text-align:right;font-family:"Barlow Condensed";font-size:17px}
+.take{font-size:19px;border-left:4px solid var(--amb);padding:6px 14px;margin:0 0 16px;max-width:75ch}
+.chs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.ch{border:1.5px solid var(--line);padding:12px 14px;background:rgba(4,30,60,.35);display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+.ch .lamp{width:30px;height:30px;border-radius:50%;background:#062142;border:2px solid #355b88;grid-row:span 2}
+.ch.done .lamp{background:var(--grn);border-color:var(--grn);box-shadow:0 0 14px var(--grn)}
+.ch h3{font-size:19px;margin:0}.ch p{margin:0;color:var(--dim);font-size:14.5px}
+.ch.pop{animation:pop .7s}
+@keyframes pop{30%{transform:scale(1.05);border-color:var(--grn)}}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.notes p{margin:0;color:var(--dim)}
+.notes code{font-family:"Barlow Condensed";font-size:18px;color:var(--ink)}
+footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
+@media(max-width:900px){.main,.score{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.tb{grid-template-columns:minmax(0,1fr)}.sheet{border-left:0;padding-left:0;text-align:left}#road{height:200px}#tsd{height:320px}.figsx b{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.ch.pop{animation:none}}
+</style>
+</head>
+<body>
+<div class="band">
+ <header class="tb">
+  <div>
+   <h1>Catch the Green Wave</h1>
+   <p>Four signals, one car, and you. The first light starts red. Set the speed, the offset between signals and the block spacing, then drive. Make all four greens without touching the brake.</p>
+   <div class="morse" id="m1" aria-label="Morse code for GREEN"></div>
+  </div>
+  <div class="sheet">Andrew on Traffic<b>GW-1</b>Signal progression, eastbound<br>60 s cycle · Scale: playable</div>
+ </header>
+</div>
+<div class="dock"><div class="in">
+ <button class="btn go" id="go">Drive</button>
+ <button class="btn auto" id="auto">Auto-time</button>
+ <span class="pbs" role="group" aria-label="Playback speed">
+  <button class="btn" data-pb="1" aria-pressed="false">1×</button>
+  <button class="btn" data-pb="2" aria-pressed="true">2×</button>
+  <button class="btn" data-pb="4" aria-pressed="false">4×</button>
+ </span>
+ <button class="btn" id="reset">Reset</button>
+ <span class="kb">Space bar drives too</span>
+</div></div>
+<div class="band" style="padding-top:0">
+ <section class="main">
+  <div class="figs">
+   <div class="fig">
+    <canvas id="road" aria-label="Plan view of the street with four signals and your car"></canvas>
+    <div class="tag" id="clock">t = 0.0 s</div>
+    <div class="tag r" id="spd">35 mph</div>
+   </div>
+   <p class="cap" id="cap" aria-live="polite">Press Drive. Signal 1 starts red and turns green just before you get there.</p>
+   <div class="fig">
+    <canvas id="tsd" aria-label="Time-space diagram: time across, distance up, signal greens as bars, the green band shaded"></canvas>
+    <div class="tag" id="bandtag">Green band</div>
+   </div>
+  </div>
+
+  <div class="panel">
+   <h3>Adjustability factors</h3>
+   <label class="sl">Speed<output id="o-mph"></output><input type="range" id="mph" min="20" max="100" step="1" value="35"></label>
+   <label class="sl">Offset time (between neighbouring signals)<output id="o-off"></output><input type="range" id="off" min="0" max="59.9" step="0.1" value="8"><span class="hint">Signal 2 turns green this many seconds after signal 1, signal 3 after signal 2, and so on.</span></label>
+   <label class="sl">Intersection spacing<output id="o-sp"></output><input type="range" id="sp" min="200" max="1320" step="20" value="400"></label>
+   <div class="math" id="math"></div>
+  </div>
+ </section>
+</div>
+
+<section class="band">
+ <h2>Your run</h2>
+ <p class="take" id="take">No run yet. The defaults are straight from the notebook sketch: 35 mph, 8 s offsets, 400 ft blocks. Press Drive and see if 8 s is close enough.</p>
+ <div class="score">
+  <div class="grade" id="grade"></div>
+  <div class="sigs" id="sigs"></div>
+ </div>
+</section>
+
+<section class="band">
+ <h2>Challenges</h2>
+ <div class="chs" id="chs"></div>
+</section>
+
+<section class="band">
+ <h2>Field notes</h2>
+ <div class="notes">
+  <div><h3>The notebook math</h3><p>Speed has to be in feet per second before it means anything to a signal: <code>35 × 5280 ÷ 3600 = 51.3 ft/s</code>. A 400 ft block then takes <code>400 ÷ 51.3 = 7.8 s</code>, so the ideal offsets from signal 1 are 0, 8, 16 and 23 seconds.</p></div>
+  <div><h3>The wave has a speed</h3><p>Spacing ÷ offset is how fast the green rolls down the street. Set 400 ft and 8 s and the wave moves at 34 mph. Drive faster than the wave and you catch the red ahead of it; drive slower and the green leaves without you.</p></div>
+  <div><h3>Reading the diagram</h3><p>Time runs left to right, distance runs up. Each signal is a horizontal bar of green, yellow and red. Your car draws a line whose slope is your speed; a flat stretch is time stopped. The shaded strip is the green band: every car inside it at your speed makes all four lights.</p></div>
+  <div><h3>What this model leaves out</h3><p>One car on an empty street, a fixed 60 s cycle (26 s green, 4 s yellow, 30 s red), 6 ft/s² acceleration and 10 ft/s² braking. Faster speeds get a longer run-up so you can still stop for the first light. Your driver is a regular who reads the cross street: they only brake for a red that will still be red when they get there. Real corridors carry traffic both ways, and a perfect wave one direction is usually a compromise the other way.</p></div>
+ </div>
+</section>
+<footer class="band"><div class="morse" id="m2" aria-label="Morse code for 73, best regards"></div><p>Sheet GW-1 of the Andrew on Traffic lab. Drawn from a notebook sketch.</p></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const MORSE={E:'.',G:'--.',N:'-.',R:'.-.',3:'...--',7:'--...'};
+const morse=(el,w)=>{el.innerHTML=[...w].map(c=>[...MORSE[c]].map(x=>`<i class="${x==='.'?'d':'h'}"></i>`).join('')+'<i class="g"></i>').join('')};
+morse($('#m1'),'GREEN');morse($('#m2'),'73');
+
+const CYC=60,GRN=26,YEL=4,EXIT=450,LEAD=3.77,ACC=6,DEC=10;
+const COL={G:'#3ee08f',Y:'#ffc23d',R:'#ff5a4a'},INK='#eaf3ff',DIM='#a9c3e3',LINE='rgba(220,236,255,.55)';
+const P={mph:35,off:8,sp:400};
+const fps=m=>m*5280/3600, mphOf=f=>f*3600/5280;
+const mod=(a,b)=>((a%b)+b)%b;
+const app=()=>Math.max(450,fps(P.mph)**2/(2*DEC)+150);
+const g1=()=>app()/fps(P.mph)-LEAD;
+const xs=()=>[0,1,2,3].map(i=>app()+i*P.sp);
+const total=()=>xs()[3]+EXIT;
+const gs=i=>g1()+i*P.off;
+const state=(i,t)=>{const u=mod(t-gs(i),CYC);return u<GRN?'G':u<GRN+YEL?'Y':'R'};
+const f1=(n,d=1)=>n.toFixed(d);
+
+let run=null,ghost=null,playing=false,tNow=0,pb=2,autoUsed=false,lastClean=null,last=0;
+let CH={};try{CH=JSON.parse(localStorage.getItem('gw-ch')||'{}')||{}}catch(e){}
+let BEST=null;try{BEST=JSON.parse(localStorage.getItem('gw-best')||'null')}catch(e){}
+
+function simulate(){
+ const v0=fps(P.mph),X=xs(),L=total(),dt=0.02;
+ let x=0,v=v0,t=0,next=0,halted=false;
+ const tr=[[0,0,v0]],commit=[0,0,0,0],sig=X.map(()=>({stop:false,slow:false,wait:0,minv:v0,cross:0,st:'G'}));
+ while(x<L&&t<900){
+  let vAllow=v0;
+  if(next<4){
+   const d=X[next]-x,s=state(next,t);
+   if(s==='G')commit[next]=0;
+   else{
+    if(s==='Y'&&commit[next]===0)commit[next]=v*v/(2*DEC)>d-1?1:-1;
+    const toGreen=s==='R'?CYC-mod(t-gs(next),CYC):99;
+    if(commit[next]!==1&&!(v>0.5&&toGreen<d/v-0.2))vAllow=Math.min(v0,Math.sqrt(2*DEC*Math.max(d-1,0)));
+   }
+  }
+  v=v>vAllow?vAllow:Math.min(vAllow,v+ACC*dt);
+  x+=v*dt;t+=dt;
+  if(next<4){
+   const g=sig[next];g.minv=Math.min(g.minv,v);
+   if(v<1.5){if(!halted){g.stop=true;halted=true}g.wait+=dt}else if(v>5)halted=false;
+   if(x>=X[next]){g.cross=t;g.st=state(next,t);g.ran=g.st==='R';g.slow=!g.stop&&g.minv<0.9*v0;next++}
+  }
+  if(Math.round(t/dt)%5===0)tr.push([t,x,v]);
+ }
+ tr.push([t,x,v]);
+ const stops=sig.filter(s=>s.stop).length;
+ return{tr,T:t,ideal:L/v0,stops,sig,P:{...P},L,auto:autoUsed};
+}
+
+function band(){
+ const v0=fps(P.mph),d=P.sp/v0,out=[];
+ for(let k=0;k<4;k++){
+  let a=null;const s0=g1()+k*CYC;
+  for(let tau=s0;tau<=s0+GRN+1e-9;tau+=0.05){
+   let ok=true;for(let i=0;i<4;i++)if(state(i,tau+i*d+1e-6)!=='G'){ok=false;break}
+   if(ok){if(a===null)a=tau}else if(a!==null){out.push([a,tau-0.05]);a=null}
+  }
+  if(a!==null)out.push([a,s0+GRN]);
+ }
+ return out.filter(b=>b[1]-b[0]>0.04);
+}
+
+/* ---------- drawing ---------- */
+function fit(cv){const r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);return[c,w,h]}
+function posAt(r,t){const tr=r.tr;if(t>=r.T)return tr[tr.length-1];let lo=0,hi=tr.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(tr[m][0]<=t)lo=m;else hi=m}const a=tr[lo],b=tr[hi],f=(t-a[0])/((b[0]-a[0])||1);return[t,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+
+function drawRoad(){
+ const[c,w,h]=fit($('#road')),X=xs(),L=total(),pad=26,sx=(w-2*pad)/L,px=x=>pad+x*sx;
+ c.clearRect(0,0,w,h);
+ const rh=46,ry=Math.max(h*0.58,44+64+rh/2);
+ c.strokeStyle=LINE;c.lineWidth=1.5;c.font='600 14px "Barlow Condensed",sans-serif';
+ const sw=Math.max(18,60*sx);
+ X.forEach((x,i)=>{c.fillStyle='rgba(4,30,60,.55)';c.fillRect(px(x)-sw/2,34,sw,h-34);c.beginPath();c.moveTo(px(x)-sw/2,34);c.lineTo(px(x)-sw/2,ry-rh/2);c.moveTo(px(x)+sw/2,34);c.lineTo(px(x)+sw/2,ry-rh/2);c.moveTo(px(x)-sw/2,ry+rh/2);c.lineTo(px(x)-sw/2,h);c.moveTo(px(x)+sw/2,ry+rh/2);c.lineTo(px(x)+sw/2,h);c.stroke()});
+ c.beginPath();c.moveTo(0,ry-rh/2);c.lineTo(w,ry-rh/2);c.moveTo(0,ry+rh/2);c.lineTo(w,ry+rh/2);c.stroke();
+ c.setLineDash([10,10]);c.beginPath();c.moveTo(0,ry);c.lineTo(w,ry);c.strokeStyle='rgba(255,194,61,.5)';c.stroke();c.setLineDash([]);
+ const t=tNow,pos=run?posAt(run,t):[0,0,fps(P.mph)];
+ X.forEach((x,i)=>{
+  const s=state(i,t),bx=px(x)-sw/2-6;
+  c.strokeStyle=INK;c.lineWidth=3;c.beginPath();c.moveTo(bx,ry+rh/2-2);c.lineTo(bx,ry-2);c.stroke();
+  c.lineWidth=1.5;
+  const hx=px(x)-sw/2-22,hy=ry-rh/2-64;
+  c.fillStyle='#062142';c.strokeStyle=INK;c.fillRect(hx,hy,16,46);c.strokeRect(hx,hy,16,46);
+  c.beginPath();c.moveTo(hx+8,hy+46);c.lineTo(hx+8,ry-rh/2);c.stroke();
+  ['R','Y','G'].forEach((k,j)=>{c.beginPath();c.arc(hx+8,hy+8+j*15,5.2,0,7);c.fillStyle=s===k?COL[k]:'#123457';c.fill();if(s===k){c.shadowColor=COL[k];c.shadowBlur=12;c.fill();c.shadowBlur=0}});
+  c.fillStyle=DIM;c.textAlign='left';c.fillText('S'+(i+1),hx+20,hy+12);
+  if(run&&P.sp*sx>=70){const g=run.sig[i];if(pos[1]>=x){c.fillStyle=g.stop?COL.R:g.slow?COL.Y:COL.G;c.fillStyle=g.ran?COL.R:c.fillStyle;c.fillText(g.ran?'ran the red!':g.stop?'stopped':g.slow?'slowed':'made it',hx+20,hy+28)}}
+ });
+ // dimension line S1-S2
+ const d1=px(X[0]),d2=px(X[1]),dy=h-14;
+ c.strokeStyle=DIM;c.beginPath();c.moveTo(d1,dy);c.lineTo(d2,dy);c.moveTo(d1,dy-6);c.lineTo(d1,dy+6);c.moveTo(d2,dy-6);c.lineTo(d2,dy+6);c.stroke();
+ c.fillStyle=INK;c.textAlign='center';c.font='600 15px "Barlow Condensed",sans-serif';
+ const lbl=P.sp+' ft',tw=c.measureText(lbl).width+10;c.fillStyle='#0c3a6b';c.fillRect((d1+d2)/2-tw/2,dy-9,tw,18);c.fillStyle=INK;c.fillText(lbl,(d1+d2)/2,dy+5);
+ // car
+ const cx=px(pos[1]),cy=ry+rh/4;
+ const sl=Math.min(140,pos[2]*(playing?pb:1)*0.55);if(sl>4){const gr=c.createLinearGradient(cx-24-sl,0,cx-24,0);gr.addColorStop(0,'rgba(255,194,61,0)');gr.addColorStop(1,'rgba(255,194,61,.7)');c.strokeStyle=gr;c.lineWidth=2;c.beginPath();[-4,0,4].forEach(o=>{c.moveTo(cx-26-sl*(o?0.7:1),cy+o);c.lineTo(cx-26,cy+o)});c.stroke();c.lineWidth=1.5}
+ c.fillStyle=COL.Y;c.strokeStyle='#1a1300';c.beginPath();c.roundRect?c.roundRect(cx-24,cy-7,24,14,4):c.rect(cx-24,cy-7,24,14);c.fill();
+ c.fillStyle='#1a1300';c.fillRect(cx-9,cy-5,5,10);
+ c.fillStyle=INK;c.font='700 15px "Barlow Condensed",sans-serif';c.textAlign='center';c.fillText('YOU',cx-12,cy+24);
+ $('#clock').textContent='t = '+f1(t)+' s';
+ $('#spd').textContent=Math.round(mphOf(pos[2]))+' mph';
+}
+
+function drawTSD(){
+ const[c,w,h]=fit($('#tsd')),X=xs(),L=total(),v0=fps(P.mph);
+ let tMax=Math.max(60,Math.ceil((L/v0+20)/10)*10);
+ if(run)tMax=Math.max(tMax,Math.ceil((run.T+5)/10)*10);
+ if(ghost)tMax=Math.max(tMax,Math.ceil((ghost.T+5)/10)*10);
+ const l=44,r=12,tp=40,bt=30,tx=t=>l+t/tMax*(w-l-r),dy=x=>h-bt-x/L*(h-tp-bt);
+ c.clearRect(0,0,w,h);
+ c.font='500 13px Barlow,sans-serif';c.fillStyle=DIM;c.strokeStyle='rgba(190,220,255,.15)';c.lineWidth=1;
+ const step=tMax>120?20:10;
+ for(let t=0;t<=tMax;t+=step){c.beginPath();c.moveTo(tx(t),tp);c.lineTo(tx(t),h-bt);c.stroke();c.textAlign='center';c.fillText(t+' s',tx(t),h-bt+18)}
+ c.strokeStyle=LINE;c.lineWidth=1.5;c.beginPath();c.moveTo(l,tp-6);c.lineTo(l,h-bt);c.lineTo(w-r,h-bt);c.stroke();
+ // band
+ const B=band();
+ c.fillStyle='rgba(62,224,143,.2)';c.strokeStyle='rgba(62,224,143,.8)';c.lineWidth=1;
+ B.forEach(([a,b])=>{const ta=a-X[0]/v0,tb=b-X[0]/v0,te=L/v0;c.beginPath();c.moveTo(tx(ta),dy(0));c.lineTo(tx(ta+te),dy(L));c.lineTo(tx(tb+te),dy(L));c.lineTo(tx(tb),dy(0));c.closePath();c.fill();c.stroke()});
+ // signals
+ X.forEach((x,i)=>{
+  const y=dy(x);let t0=0;
+  for(let t=0;t<=tMax;t+=0.1){const s=state(i,t),n=state(i,Math.min(t+0.1,tMax));if(n!==s||t+0.1>tMax){c.fillStyle=COL[s];c.fillRect(tx(t0),y-4,tx(t+0.1)-tx(t0),8);t0=t+0.1}}
+  c.fillStyle=INK;c.textAlign='right';c.font='700 15px "Barlow Condensed",sans-serif';c.fillText('S'+(i+1),l-8,y+5);
+ });
+ c.font='500 13px Barlow,sans-serif';c.fillStyle=DIM;c.textAlign='right';c.fillText('time →',w-r,h-4);
+ c.save();c.translate(14,h/2);c.rotate(-Math.PI/2);c.textAlign='center';c.fillText('distance →',0,0);c.restore();
+ // ghost
+ const path=(rr,upTo,style,wd,dash)=>{c.strokeStyle=style;c.lineWidth=wd;c.setLineDash(dash);c.beginPath();rr.tr.forEach((p,j)=>{if(p[0]>upTo)return;j?c.lineTo(tx(p[0]),dy(p[1])):c.moveTo(tx(p[0]),dy(p[1]))});if(upTo<rr.T){const q=posAt(rr,upTo);c.lineTo(tx(q[0]),dy(q[1]))}c.stroke();c.setLineDash([])};
+ if(ghost&&ghost.L===total())path(ghost,1e9,'rgba(234,243,255,.35)',2,[5,5]);
+ if(run){path(run,tNow,INK,3,[]);const q=posAt(run,tNow);c.fillStyle=COL.Y;c.beginPath();c.arc(tx(q[0]),dy(q[1]),5,0,7);c.fill()}
+ const bw=B.length?Math.max(...B.map(b=>b[1]-b[0])):0;
+ $('#bandtag').textContent=bw>0?`Green band ${f1(bw)} s wide at ${P.mph} mph`:`No green band at ${P.mph} mph`;
+ $('#bandtag').style.color=bw>0?INK:COL.R;
+}
+const draw=()=>{drawRoad();drawTSD()};
+
+/* ---------- controls ---------- */
+function readouts(){
+ $('#o-mph').textContent=P.mph+' mph';$('#o-off').textContent=f1(P.off)+' s';$('#o-sp').textContent=P.sp+' ft';
+ const v=fps(P.mph),need=P.sp/v,wave=P.off>0?mphOf(P.sp/P.off):Infinity;
+ $('#math').innerHTML=`<span class="k">${P.mph} mph × 5280 ÷ 3600</span><b>${f1(v)} ft/s</b>
+ <span class="k">Offset you need: ${P.sp} ÷ ${f1(v)}</span><b>${f1(need)} s</b>
+ <span class="k">Wave speed: ${P.sp} ft ÷ ${f1(P.off)} s</span><b style="color:${Math.abs(wave-P.mph)<1.5?'var(--grn)':'var(--amb)'}">${isFinite(wave)?f1(mphOf(P.sp/P.off),0)+' mph':'all at once'}</b>`;
+}
+function setP(k,val,fromUser){
+ const prev={...P};P[k]=val;
+ if(k!=='off'&&fromUser)autoUsed=false;
+ $('#'+k).value=val;readouts();
+ if(run&&run.done)ghost=run;
+ run=null;playing=false;tNow=0;$('#go').textContent='Drive';
+ if(k==='mph'&&lastClean&&lastClean.P.off===P.off&&lastClean.P.sp===P.sp&&prev.mph===lastClean.P.mph)
+  $('#cap').textContent=`You changed the speed to ${P.mph} mph but left the signals alone. The wave still rolls at ${f1(mphOf(P.sp/P.off),0)} mph. Drive it and see what happens.`;
+ else $('#cap').textContent=`Ready. Press Drive. Signal 1 starts red and turns green ${f1(g1())} s in.`;
+ draw();
+}
+['mph','off','sp'].forEach(k=>$('#'+k).addEventListener('input',e=>setP(k,+e.target.value,true)));
+$('#auto').addEventListener('click',()=>{const o=Math.round(mod(P.sp/fps(P.mph),CYC)*10)/10;autoUsed=true;setP('off',o,false);$('#cap').textContent=`Auto-timed: offset = ${P.sp} ft ÷ ${f1(fps(P.mph))} ft/s = ${f1(o)} s. The wave now rolls at your speed.`});
+$$('[data-pb]').forEach(b=>b.addEventListener('click',()=>{pb=+b.dataset.pb;$$('[data-pb]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
+$('#reset').addEventListener('click',()=>{if(run&&run.done)ghost=run;run=null;playing=false;tNow=0;$('#go').textContent='Drive';$('#cap').textContent='Ready. Press Drive. Signal 1 starts red.';draw()});
+$('#go').addEventListener('click',()=>{
+ if(playing){playing=false;$('#go').textContent='Resume';return}
+ if(!run||run.done){if(run&&run.done)ghost=run;run=simulate();tNow=0}
+ playing=true;$('#go').textContent='Pause';last=performance.now();requestAnimationFrame(tick);
+});
+
+document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.target.closest('button,input,textarea,select'))return;e.preventDefault();$('#go').click()});
+function liveCap(){
+ const q=posAt(run,tNow),X=xs();let i=X.findIndex(x=>x>q[1]);
+ if(i<0){$('#cap').textContent='Past signal 4, rolling out.';return}
+ const s=state(i,tNow),d=Math.round(X[i]-q[1]);
+ $('#cap').textContent=q[2]<1.5?`Stopped at signal ${i+1}. Waiting for green…`:`Signal ${i+1} is ${s==='G'?'green':s==='Y'?'yellow':'red'}, ${d} ft ahead.`;
+}
+function tick(now){
+ if(!playing||!run)return;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ tNow=reduce?run.T:Math.min(run.T,tNow+(now-last)/1000*pb);last=now;
+ liveCap();draw();
+ if(tNow>=run.T){playing=false;run.done=true;$('#go').textContent='Drive again';finish(run);return}
+ requestAnimationFrame(tick);
+}
+
+/* ---------- scoring ---------- */
+const CHS=[
+ {id:'ton',n:'The ton',d:'Ride a perfect green wave at 100 mph. Your offsets will be tiny.',ok:r=>r.P.mph>=100&&r.stops===0&&!r.sig.some(g=>g.ran)},
+ {id:'wave',n:'Ride the wave',d:'Make all four greens with zero stops.',ok:r=>r.stops===0&&!r.sig.some(g=>g.ran)},
+ {id:'exact',n:'Not a second wasted',d:'Finish within half a second of the ideal travel time.',ok:r=>r.T-r.ideal<0.5},
+ {id:'red',n:'Red wave',d:'Time it so badly you stop at every single light.',ok:r=>r.stops===4},
+ {id:'break',n:'Break the wave',d:'Keep the sketch timing (8 s, 400 ft), speed up to 45 mph or more, and get caught by a light.',ok:r=>r.P.off===8&&r.P.sp===400&&r.P.mph>=45&&r.sig.some(g=>g.stop||g.slow)},
+ {id:'hand',n:'Retime it by hand',d:'At 45 mph or more, make every green with no Auto-time help.',ok:r=>r.P.mph>=45&&r.stops===0&&!r.auto},
+ {id:'long',n:'Long blocks',d:'Spacing of 800 ft or more, zero stops, no Auto-time.',ok:r=>r.P.sp>=800&&r.stops===0&&!r.auto}
+];
+function renderCH(pop){
+ $('#chs').innerHTML=CHS.map(c=>`<div class="ch${CH[c.id]?' done':''}${pop&&pop.includes(c.id)?' pop':''}"><span class="lamp" aria-hidden="true"></span><h3>${c.n}${CH[c.id]?' · done':''}</h3><p>${c.d}</p></div>`).join('');
+}
+function finish(r){
+ const delay=r.T-r.ideal,wave=r.P.off>0?mphOf(r.P.sp/r.P.off):Infinity;
+ const ran=r.sig.filter(g=>g.ran).length;
+ let stars=ran?0:r.stops===0?(delay<0.5?3:2):r.stops===1?1:0;
+ const name=ran?'Ran a red':r.stops===4?'Red wave':r.stops===0?(delay<0.5?'Green wave':'Close call'):r.stops===1?'One stop':r.stops+' stops';
+ $('#grade').innerHTML=`<div class="big" style="color:${r.stops===0?'var(--grn)':r.stops===4?'var(--red)':'var(--amb)'}">${name}</div>
+  <div class="stars" aria-label="${stars} of 3 stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
+  <div class="figsx"><div><b>${f1(r.T)} s</b>travel time</div><div><b>+${f1(Math.max(0,delay))} s</b>lost to signals</div><div><b>${r.stops}</b>stops</div></div>
+  ${BEST?`<p style="color:var(--dim);margin:12px 0 0;font-size:14px">Best clean run so far: ${BEST.n}.</p>`:''}`;
+ $('#sigs').innerHTML=r.sig.map((g,i)=>{const lost=g.stop?g.wait:0,pct=Math.min(100,g.stop?100:g.slow?Math.max(30,100*g.minv/fps(r.P.mph)):100);
+  return`<div class="sig ${g.stop?'stop':g.slow?'slow':''}"><span class="nm">S${i+1}</span><span class="tr"><span class="fl" style="width:${pct}%"></span></span><span>${g.ran?'ran the red!':g.stop?'stopped '+f1(lost)+' s':g.slow?'slowed to '+Math.round(mphOf(g.minv))+' mph':'through on green, '+f1(g.cross)+' s'}</span></div>`}).join('');
+ let msg;
+ const first=r.sig.findIndex(g=>g.stop||g.slow);
+ if(ran)msg=`You blew through ${ran} red light${ran>1?'s':''}. At ${r.P.mph} mph you need ${Math.round(fps(r.P.mph)**2/(2*DEC))} ft to stop, so by the time the yellow came on you were already committed. This is why real corridors are timed for the speed limit, not for the fastest driver.`;
+ else if(r.stops===0&&delay<0.5)msg=`Green wave. The lights opened just ahead of you all the way down. The wave rolls at ${isFinite(wave)?f1(wave,0):'∞'} mph and you drove ${r.P.mph}. Now push the speed slider and watch the band on the diagram tilt away from your line.`;
+ else if(r.stops===4)msg=`Red wave: stopped at all four. The offsets are working against you. The ideal offset for ${r.P.mph} mph is ${f1(r.P.sp/fps(r.P.mph))} s.`;
+ else{
+  const g=r.sig[first],faster=r.P.mph>wave;
+  msg=`Trouble at signal ${first+1}: you ${g.stop?'stopped for '+f1(g.wait)+' s':'had to slow to '+Math.round(mphOf(g.minv))+' mph'}. `+
+   (faster?`You drove ${r.P.mph} mph but the wave only rolls at ${f1(wave,0)} mph, so you outran the green and caught the red ahead of it. Speeding past the wave doesn't get you there sooner: the lights pace you back down to it.`:`The wave rolls at ${isFinite(wave)?f1(wave,0)+' mph':'all at once'} and you drove ${r.P.mph}, so the green got there first and ran out before you arrived.`)+
+   ` For ${r.P.mph} mph on ${r.P.sp} ft blocks the offset should be ${f1(r.P.sp/fps(r.P.mph))} s.`;
+ }
+ $('#take').textContent=msg;
+ if(r.stops===0){lastClean=r;if(!BEST||r.T-r.ideal<BEST.d){BEST={d:r.T-r.ideal,n:`${r.P.mph} mph, ${r.P.sp} ft, ${f1(r.P.off)} s offset (+${f1(Math.max(0,r.T-r.ideal))} s)`};try{localStorage.setItem('gw-best',JSON.stringify(BEST))}catch(e){}}}
+ const pop=[];CHS.forEach(c=>{if(!CH[c.id]&&c.ok(r)){CH[c.id]=1;pop.push(c.id)}});
+ if(pop.length){try{localStorage.setItem('gw-ch',JSON.stringify(CH))}catch(e){}
+  $('#cap').textContent='Challenge complete: '+pop.map(id=>CHS.find(c=>c.id===id).n).join(', ')+'!'}
+ else $('#cap').textContent=`${name}. ${f1(r.T)} s, ${r.stops} stop${r.stops===1?'':'s'}. Change something and drive again; your last run stays on the diagram as a dashed line.`;
+ renderCH(pop);
+}
+
+$('#grade').innerHTML='<div class="big" style="color:var(--dim)">Waiting at the start</div><div class="stars">☆☆☆</div>';
+$('#sigs').innerHTML=[1,2,3,4].map(i=>`<div class="sig"><span class="nm">S${i}</span><span class="tr"></span><span>–</span></div>`).join('');
+readouts();renderCH();
+$('#cap').textContent=`Press Drive. Signal 1 starts red and turns green ${f1(g1())} s in, just before you get there.`;
+const ro=new ResizeObserver(draw);ro.observe($('#road'));ro.observe($('#tsd'));
+document.fonts&&document.fonts.ready.then(draw);
+draw();
+}
+</script>
+</body>
+</html>
