@@ -45,8 +45,8 @@ input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:var(--amb
 .dock .in{max-width:1280px;margin:0 auto;padding:8px max(4vw,16px);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pbs{display:flex;gap:4px}.pbs .btn{padding:0 10px}
 .kb{color:var(--dim);font-size:14px;margin-left:auto}
-.ped{min-width:9em;font-size:22px;user-select:none;-webkit-user-select:none;touch-action:none}
-.ped.gas{border:3px solid var(--grn);color:var(--grn);-webkit-touch-callout:none}.ped.brk{border-color:var(--red);color:var(--red)}
+.ped{min-width:6.5em;font-size:20px;user-select:none;-webkit-user-select:none;touch-action:none}
+.ped.gas{border-color:var(--grn);color:var(--grn)}.ped.brk{border-color:var(--red);color:var(--red)}
 .ped.gas.on{background:var(--grn);color:#002914}.ped.brk.on{background:var(--red);color:#2a0400}
 .ped[hidden]{display:none}
 @media(max-width:600px){.kb{display:none}.btn.go{min-width:0;flex:1 1 5em}.dock .btn{padding:0 8px;font-size:16px}.dock .btn.go{font-size:19px}.dock .in{gap:6px}.ped{min-width:0;flex:1 1 5em;order:-1}.dock .btn.go{order:-2}.pbs{gap:2px}}
@@ -102,7 +102,7 @@ footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
  <button class="btn go" id="go">Drive</button>
  <button class="btn auto" id="auto">Auto-time</button>
  <button class="btn" id="mode" aria-pressed="false">You drive</button>
- <button class="btn ped gas" id="gas">GAS pedal (hold)</button>
+ <button class="btn ped gas" id="gas" hidden>Gas</button>
  <button class="btn ped brk" id="brk" hidden>Brake</button>
  <span class="pbs" role="group" aria-label="Playback speed">
   <button class="btn" data-pb="1" aria-pressed="false">1×</button>
@@ -338,28 +338,27 @@ $('#go').addEventListener('click',()=>{
 let manual=false,gasOn=false,brkOn=false;
 try{manual=localStorage.getItem('gw-manual')==='1'}catch(e){}
 function setMode(m){manual=m;try{localStorage.setItem('gw-manual',m?'1':'0')}catch(e){}
- $('#mode').setAttribute('aria-pressed',m);if(m)$('[data-pb="1"]').click();$('#brk').hidden=true;
- $('#kb').textContent=m?'Hold the GAS pedal, the space bar or ↑ to drive. Let go to slow down.':'Space bar drives too';
+ $('#mode').setAttribute('aria-pressed',m);if(m)$('[data-pb="1"]').click();$('#gas').hidden=!m;$('#brk').hidden=!m;
+ $('#kb').textContent=m?'Hold ↑ or W for gas, ↓ or S to brake. Space starts the clock.':'Space bar drives too';
  if(run&&run.done)ghost=run;run=null;playing=false;sndOff();tNow=0;$('#go').textContent='Drive';
- $('#cap').textContent=m?'You drive. Hold the GAS pedal (or the space bar) to speed up to the speed limit. Let go and the car slows to a stop. The lights start when you first press GAS.':'Auto driver. Press Drive and watch.';draw()}
+ $('#cap').textContent=m?'You drive. Press Drive to start the clock, then hold Gas. You top out at the speed slider. Let off and you coast; tap Brake to stop.':'Auto driver. Press Drive and watch.';draw()}
 $('#mode').addEventListener('click',()=>setMode(!manual));
 const pedal=(id,set)=>{const b=$('#'+id),on=v=>{set(v);b.classList.toggle('on',v)};
- b.addEventListener('pointerdown',e=>{e.preventDefault();if(id==='gas'&&!manual)setMode(true);b.setPointerCapture?.(e.pointerId);on(true);if(manual&&!playing&&(!run||run.done)&&id==='gas')$('#go').click()});
+ b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);on(true);if(manual&&!playing&&(!run||run.done)&&id==='gas')$('#go').click()});
  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>on(false)));
  b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();on(true)}});b.addEventListener('keyup',()=>on(false));
  return on};
-$('#gas').addEventListener('contextmenu',e=>e.preventDefault());
 const gasP=pedal('gas',v=>gasOn=v),brkP=pedal('brk',v=>brkOn=v);
 document.addEventListener('keydown',e=>{if(!manual||e.target.closest('input,textarea,select'))return;
- if(e.code==='ArrowUp'||e.code==='KeyW'||(e.code==='Space'&&!e.target.closest('button'))){e.preventDefault();if(e.repeat)return;gasP(true);if(!playing&&(!run||run.done))$('#go').click()}
+ if(e.code==='ArrowUp'||e.code==='KeyW'){e.preventDefault();gasP(true);if(!playing&&(!run||run.done))$('#go').click()}
  if(e.code==='ArrowDown'||e.code==='KeyS'){e.preventDefault();brkP(true)}});
-document.addEventListener('keyup',e=>{if(e.code==='ArrowUp'||e.code==='KeyW'||e.code==='Space')gasP(false);if(e.code==='ArrowDown'||e.code==='KeyS')brkP(false)});
+document.addEventListener('keyup',e=>{if(e.code==='ArrowUp'||e.code==='KeyW')gasP(false);if(e.code==='ArrowDown'||e.code==='KeyS')brkP(false)});
 function newManual(){const v0=fps(P.mph),X=xs(),L=total();
  return{manual:true,tr:[[0,0,0]],T:0,ideal:L/v0+v0/(2*ACC),stops:0,sig:X.map(()=>({stop:false,slow:false,wait:0,minv:v0,cross:0,st:'G'})),P:{...P},L,auto:autoUsed,x:0,v:0,next:0,halted:true,X,v0}}
 function stepManual(r,dt){
  const n=Math.max(1,Math.ceil(dt/0.02)),h=dt/n;
  for(let k=0;k<n&&r.x<r.L;k++){
-  let a=brkOn?-12:gasOn?ACC*1.5:-8;
+  let a=brkOn?-12:gasOn?ACC*1.5:-1.5;
   r.v=Math.max(0,Math.min(r.v0,r.v+a*h));r.x+=r.v*h;r.T+=h;
   if(r.next<r.X.length){const g=r.sig[r.next];
    if(r.v>=0.9*r.v0)r.cruised=true;if(r.x>3){if(r.cruised)g.minv=Math.min(g.minv,r.v);if(r.v<1.5){if(!r.halted){g.stop=true;r.halted=true}g.wait+=h}else if(r.v>5)r.halted=false}
@@ -368,7 +367,7 @@ function stepManual(r,dt){
  }
  if(r.x>=r.L){r.tr.push([r.T,r.x,r.v]);r.stops=r.sig.filter(g=>g.stop).length}
 }
-document.addEventListener('keydown',e=>{if(manual||e.code!=='Space'||e.repeat||e.target.closest('button,input,textarea,select'))return;e.preventDefault();$('#go').click()});
+document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.target.closest('button,input,textarea,select'))return;e.preventDefault();$('#go').click()});
 function liveCap(){
  const q=posAt(run,tNow),X=xs();let i=X.findIndex(x=>x>q[1]);
  if(i<0){$('#cap').textContent=`Past signal ${P.n}, rolling out.`;return}
