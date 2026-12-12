@@ -45,7 +45,11 @@ input[type=range]{grid-column:1/-1;width:100%;height:32px;accent-color:var(--amb
 .dock .in{max-width:1280px;margin:0 auto;padding:8px max(4vw,16px);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pbs{display:flex;gap:4px}.pbs .btn{padding:0 10px}
 .kb{color:var(--dim);font-size:14px;margin-left:auto}
-@media(max-width:600px){.kb{display:none}.btn.go{min-width:0;flex:1 1 5em}.dock .btn{padding:0 8px;font-size:16px}.dock .btn.go{font-size:19px}.dock .in{gap:6px;flex-wrap:nowrap}.pbs{gap:2px}}
+.ped{min-width:6.5em;font-size:20px;user-select:none;-webkit-user-select:none;touch-action:none}
+.ped.gas{border-color:var(--grn);color:var(--grn)}.ped.brk{border-color:var(--red);color:var(--red)}
+.ped.gas.on{background:var(--grn);color:#002914}.ped.brk.on{background:var(--red);color:#2a0400}
+.ped[hidden]{display:none}
+@media(max-width:600px){.kb{display:none}.btn.go{min-width:0;flex:1 1 5em}.dock .btn{padding:0 8px;font-size:16px}.dock .btn.go{font-size:19px}.dock .in{gap:6px}.ped{min-width:0;flex:1 1 5em;order:-1}.dock .btn.go{order:-2}.pbs{gap:2px}}
 .btn.auto{background:var(--amb);color:#1a1300;border-color:var(--amb)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
 .math{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:15px;border:1.5px solid var(--line);padding:10px 12px;background:rgba(4,30,60,.35)}
@@ -97,6 +101,9 @@ footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
 <div class="dock"><div class="in">
  <button class="btn go" id="go">Drive</button>
  <button class="btn auto" id="auto">Auto-time</button>
+ <button class="btn" id="mode" aria-pressed="false">You drive</button>
+ <button class="btn ped gas" id="gas" hidden>Gas</button>
+ <button class="btn ped brk" id="brk" hidden>Brake</button>
  <span class="pbs" role="group" aria-label="Playback speed">
   <button class="btn" data-pb="1" aria-pressed="false">1×</button>
   <button class="btn" data-pb="2" aria-pressed="true">2×</button>
@@ -104,7 +111,7 @@ footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
  </span>
  <button class="btn" id="reset">Reset</button>
  <button class="btn" id="snd" aria-pressed="true">Sound on</button>
- <span class="kb">Space bar drives too</span>
+ <span class="kb" id="kb">Space bar drives too</span>
 </div></div>
 <div class="band" style="padding-top:0">
  <section class="main">
@@ -227,7 +234,7 @@ function band(){
 
 /* ---------- drawing ---------- */
 function fit(cv){const r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);return[c,w,h]}
-function posAt(r,t){const tr=r.tr;if(t>=r.T)return tr[tr.length-1];let lo=0,hi=tr.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(tr[m][0]<=t)lo=m;else hi=m}const a=tr[lo],b=tr[hi],f=(t-a[0])/((b[0]-a[0])||1);return[t,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
+function posAt(r,t){if(r.manual&&!r.done&&t>=r.T)return[r.T,r.x,r.v];const tr=r.tr;if(t>=r.T)return tr[tr.length-1];let lo=0,hi=tr.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(tr[m][0]<=t)lo=m;else hi=m}const a=tr[lo],b=tr[hi],f=(t-a[0])/((b[0]-a[0])||1);return[t,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}
 
 function drawRoad(){
  const[c,w,h]=fit($('#road')),X=xs(),L=total(),pad=26,sx=(w-2*pad)/L,px=x=>pad+x*sx;
@@ -323,16 +330,49 @@ $$('[data-pb]').forEach(b=>b.addEventListener('click',()=>{pb=+b.dataset.pb;$$('
 $('#reset').addEventListener('click',()=>{if(run&&run.done)ghost=run;run=null;playing=false;sndOff();tNow=0;$('#go').textContent='Drive';$('#cap').textContent='Ready. Press Drive. Signal 1 starts red.';draw()});
 $('#go').addEventListener('click',()=>{
  if(playing){playing=false;sndOff();$('#go').textContent='Resume';return}
- if(!run||run.done){if(run&&run.done)ghost=run;run=simulate();tNow=0}
+ if(!run||run.done){if(run&&run.done)ghost=run;run=manual?newManual():simulate();tNow=0}
  sndInit();playing=true;$('#go').textContent='Pause';last=performance.now();requestAnimationFrame(tick);
 });
 
+/* ---------- you drive: gas and brake pedals ---------- */
+let manual=false,gasOn=false,brkOn=false;
+try{manual=localStorage.getItem('gw-manual')==='1'}catch(e){}
+function setMode(m){manual=m;try{localStorage.setItem('gw-manual',m?'1':'0')}catch(e){}
+ $('#mode').setAttribute('aria-pressed',m);if(m)$('[data-pb="1"]').click();$('#gas').hidden=!m;$('#brk').hidden=!m;
+ $('#kb').textContent=m?'Hold ↑ or W for gas, ↓ or S to brake. Space starts the clock.':'Space bar drives too';
+ if(run&&run.done)ghost=run;run=null;playing=false;sndOff();tNow=0;$('#go').textContent='Drive';
+ $('#cap').textContent=m?'You drive. Press Drive to start the clock, then hold Gas. You top out at the speed slider. Let off and you coast; tap Brake to stop.':'Auto driver. Press Drive and watch.';draw()}
+$('#mode').addEventListener('click',()=>setMode(!manual));
+const pedal=(id,set)=>{const b=$('#'+id),on=v=>{set(v);b.classList.toggle('on',v)};
+ b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);on(true);if(manual&&!playing&&(!run||run.done)&&id==='gas')$('#go').click()});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>on(false)));
+ b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();on(true)}});b.addEventListener('keyup',()=>on(false));
+ return on};
+const gasP=pedal('gas',v=>gasOn=v),brkP=pedal('brk',v=>brkOn=v);
+document.addEventListener('keydown',e=>{if(!manual||e.target.closest('input,textarea,select'))return;
+ if(e.code==='ArrowUp'||e.code==='KeyW'){e.preventDefault();gasP(true);if(!playing&&(!run||run.done))$('#go').click()}
+ if(e.code==='ArrowDown'||e.code==='KeyS'){e.preventDefault();brkP(true)}});
+document.addEventListener('keyup',e=>{if(e.code==='ArrowUp'||e.code==='KeyW')gasP(false);if(e.code==='ArrowDown'||e.code==='KeyS')brkP(false)});
+function newManual(){const v0=fps(P.mph),X=xs(),L=total();
+ return{manual:true,tr:[[0,0,0]],T:0,ideal:L/v0+v0/(2*ACC),stops:0,sig:X.map(()=>({stop:false,slow:false,wait:0,minv:v0,cross:0,st:'G'})),P:{...P},L,auto:autoUsed,x:0,v:0,next:0,halted:true,X,v0}}
+function stepManual(r,dt){
+ const n=Math.max(1,Math.ceil(dt/0.02)),h=dt/n;
+ for(let k=0;k<n&&r.x<r.L;k++){
+  let a=brkOn?-12:gasOn?ACC*1.5:-1.5;
+  r.v=Math.max(0,Math.min(r.v0,r.v+a*h));r.x+=r.v*h;r.T+=h;
+  if(r.next<r.X.length){const g=r.sig[r.next];
+   if(r.v>=0.9*r.v0)r.cruised=true;if(r.x>3){if(r.cruised)g.minv=Math.min(g.minv,r.v);if(r.v<1.5){if(!r.halted){g.stop=true;r.halted=true}g.wait+=h}else if(r.v>5)r.halted=false}
+   if(r.x>=r.X[r.next]){g.cross=r.T;g.st=state(r.next,r.T);g.ran=g.st==='R';g.slow=!g.stop&&g.minv<0.9*r.v0;r.next++;r.halted=false}}
+  if(r.T-r.tr[r.tr.length-1][0]>=0.1)r.tr.push([r.T,r.x,r.v]);
+ }
+ if(r.x>=r.L){r.tr.push([r.T,r.x,r.v]);r.stops=r.sig.filter(g=>g.stop).length}
+}
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.target.closest('button,input,textarea,select'))return;e.preventDefault();$('#go').click()});
 function liveCap(){
  const q=posAt(run,tNow),X=xs();let i=X.findIndex(x=>x>q[1]);
  if(i<0){$('#cap').textContent=`Past signal ${P.n}, rolling out.`;return}
  const s=state(i,tNow),d=Math.round(X[i]-q[1]);
- $('#cap').textContent=q[2]<1.5?`Stopped at signal ${i+1}. Waiting for green…`:`Signal ${i+1} is ${s==='G'?'green':s==='Y'?'yellow':'red'}, ${d} ft ahead.`;
+ $('#cap').textContent=run.manual&&q[2]<1.5&&s==='G'?`Signal ${i+1} is green. Hit the gas!`:q[2]<1.5?`Stopped at signal ${i+1}. Waiting for green…`:`Signal ${i+1} is ${s==='G'?'green':s==='Y'?'yellow':'red'}, ${d} ft ahead.`;
 }
 /* ---------- sound: engine + brakes, synthesized with Web Audio ---------- */
 let AC=null,SN=null,soundOn=true,pv=null;
@@ -372,15 +412,17 @@ $('#snd').addEventListener('click',()=>{soundOn=!soundOn;try{localStorage.setIte
 function tick(now){
  if(!playing||!run)return;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
- tNow=reduce?run.T:Math.min(run.T,tNow+(now-last)/1000*pb);last=now;
+ if(run.manual){stepManual(run,Math.min(0.1,(now-last)/1000)*pb);tNow=run.T;last=now;if(run.x>=run.L)tNow=run.T=run.T}
+ else tNow=reduce?run.T:Math.min(run.T,tNow+(now-last)/1000*pb);last=now;
  liveCap();draw();
  {const q=posAt(run,tNow);const a=pv&&tNow>pv[0]?(q[2]-pv[1])/(tNow-pv[0]):0;if(!pv||tNow-pv[0]>0.15||tNow<pv[0]){snd(q[2],a);pv=[tNow,q[2]]}}
- if(tNow>=run.T){playing=false;sndOff();run.done=true;$('#go').textContent='Drive again';finish(run);return}
+ if(run.manual?run.x>=run.L:tNow>=run.T){playing=false;sndOff();run.done=true;$('#go').textContent='Drive again';finish(run);return}
  requestAnimationFrame(tick);
 }
 
 /* ---------- scoring ---------- */
 const CHS=[
+ {id:'feet',n:'Smooth operator',d:'In You drive mode, make every green with zero stops and no red lights run.',ok:r=>r.manual&&r.stops===0&&!r.sig.some(g=>g.ran)},
  {id:'ton',n:'The ton',d:'Ride a perfect green wave at 100 mph. Your offsets will be tiny.',ok:r=>r.P.mph>=100&&r.stops===0&&!r.sig.some(g=>g.ran)},
  {id:'wave',n:'Ride the wave',d:'Make every green with zero stops.',ok:r=>r.stops===0&&!r.sig.some(g=>g.ran)},
  {id:'exact',n:'Not a second wasted',d:'Finish within half a second of the ideal travel time.',ok:r=>r.T-r.ideal<0.5},
@@ -408,6 +450,7 @@ function finish(r){
  if(ran)msg=`You blew through ${ran} red light${ran>1?'s':''}. At ${r.P.mph} mph you need ${Math.round(fps(r.P.mph)**2/(2*DEC))} ft to stop, so by the time the yellow came on you were already committed. This is why real corridors are timed for the speed limit, not for the fastest driver.`;
  else if(r.stops===0&&delay<0.5)msg=`Green wave. The lights opened just ahead of you all the way down. The wave rolls at ${isFinite(wave)?f1(wave,0):'∞'} mph and you drove ${r.P.mph}. Now push the speed slider and watch the band on the diagram tilt away from your line.`;
  else if(r.stops===r.P.n)msg=`Red wave: stopped at all ${r.P.n}. The offsets are working against you. The ideal offset for ${r.P.mph} mph is ${f1(r.P.sp/fps(r.P.mph))} s.`;
+ else if(r.manual){const g=r.sig[first];msg=`Your foot, your result: you ${g.stop?'stopped for '+f1(g.wait)+' s':'slowed to '+Math.round(mphOf(g.minv))+' mph'} at signal ${first+1}. The wave rolls at ${isFinite(wave)?f1(wave,0)+' mph':'all at once'}. Pros lift off the gas early and roll up just as the light turns, so they never fully stop.`}
  else{
   const g=r.sig[first],faster=r.P.mph>wave;
   msg=`Trouble at signal ${first+1}: you ${g.stop?'stopped for '+f1(g.wait)+' s':'had to slow to '+Math.round(mphOf(g.minv))+' mph'}. `+
@@ -427,6 +470,7 @@ $('#grade').innerHTML='<div class="big" style="color:var(--dim)">Waiting at the 
 const blankSigs=()=>$('#sigs').innerHTML=Array.from({length:P.n},(_,i)=>i+1).map(i=>`<div class="sig"><span class="nm">S${i}</span><span class="tr"></span><span>–</span></div>`).join('');
 blankSigs();readouts();renderCH();
 $('#cap').textContent=`Press Drive. Signal 1 starts red and turns green ${f1(g1())} s in, just before you get there.`;
+if(manual)setMode(true);
 const ro=new ResizeObserver(draw);ro.observe($('#road'));ro.observe($('#tsd'));
 document.fonts&&document.fonts.ready.then(draw);
 draw();
