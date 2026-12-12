@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Catch the Green Wave</title>
-<meta name="claude:search" content="A playable traffic signal mini game drawn like a blueprint plan sheet. Drive one car down a street with four signals, tune the speed, the offset between signals and the block spacing, and try to make every light. A live time-space diagram shows the green band open and close, and runs are scored by stops and travel time. A signal coordination and progression explainer.">
+<meta name="claude:search" content="A playable traffic signal mini game drawn like a blueprint plan sheet. Drive one car down a street with two to ten signals, tune the speed, the offset between signals, the block spacing and the green time, and try to make every light. A live time-space diagram shows the green band open and close, and runs are scored by stops and travel time. A signal coordination and progression explainer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -88,7 +88,7 @@ footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
  <header class="tb">
   <div>
    <h1>Catch the Green Wave</h1>
-   <p>Four signals, one car, and you. The first light starts red. Set the speed, the offset between signals and the block spacing, then drive. Make all four greens without touching the brake.</p>
+   <p>A row of signals, one car, and you. The first light starts red. Set the speed, the offset between signals, the block spacing and the green time, then drive. Make every green without touching the brake.</p>
    <div class="morse" id="m1" aria-label="Morse code for GREEN"></div>
   </div>
   <div class="sheet">Andrew on Traffic<b>GW-1</b>Signal progression, eastbound<br>60 s cycle · Scale: playable</div>
@@ -109,7 +109,7 @@ footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
  <section class="main">
   <div class="figs">
    <div class="fig">
-    <canvas id="road" aria-label="Plan view of the street with four signals and your car"></canvas>
+    <canvas id="road" aria-label="Plan view of the street with its signals and your car"></canvas>
     <div class="tag" id="clock">t = 0.0 s</div>
     <div class="tag r" id="spd">35 mph</div>
    </div>
@@ -125,6 +125,8 @@ footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
    <label class="sl">Speed<output id="o-mph"></output><input type="range" id="mph" min="20" max="100" step="1" value="35"></label>
    <label class="sl">Offset time (between neighbouring signals)<output id="o-off"></output><input type="range" id="off" min="0" max="59.9" step="0.1" value="8"><span class="hint">Signal 2 turns green this many seconds after signal 1, signal 3 after signal 2, and so on.</span></label>
    <label class="sl">Intersection spacing<output id="o-sp"></output><input type="range" id="sp" min="200" max="1320" step="20" value="400"></label>
+   <label class="sl">Green time (every signal)<output id="o-g"></output><input type="range" id="g" min="6" max="50" step="1" value="26"><span class="hint">Out of a 60 s cycle. Yellow is always 4 s; the rest is red.</span></label>
+   <label class="sl">Number of signals<output id="o-n"></output><input type="range" id="n" min="2" max="10" step="1" value="4"></label>
    <div class="math" id="math"></div>
   </div>
  </section>
@@ -149,8 +151,8 @@ footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
  <div class="notes">
   <div><h3>The notebook math</h3><p>Speed has to be in feet per second before it means anything to a signal: <code>35 × 5280 ÷ 3600 = 51.3 ft/s</code>. A 400 ft block then takes <code>400 ÷ 51.3 = 7.8 s</code>, so the ideal offsets from signal 1 are 0, 8, 16 and 23 seconds.</p></div>
   <div><h3>The wave has a speed</h3><p>Spacing ÷ offset is how fast the green rolls down the street. Set 400 ft and 8 s and the wave moves at 34 mph. Drive faster than the wave and you catch the red ahead of it; drive slower and the green leaves without you.</p></div>
-  <div><h3>Reading the diagram</h3><p>Time runs left to right, distance runs up. Each signal is a horizontal bar of green, yellow and red. Your car draws a line whose slope is your speed; a flat stretch is time stopped. The shaded strip is the green band: every car inside it at your speed makes all four lights.</p></div>
-  <div><h3>What this model leaves out</h3><p>One car on an empty street, a fixed 60 s cycle (26 s green, 4 s yellow, 30 s red), 6 ft/s² acceleration and 10 ft/s² braking. Faster speeds get a longer run-up so you can still stop for the first light. Your driver is a regular who reads the cross street: they only brake for a red that will still be red when they get there. Real corridors carry traffic both ways, and a perfect wave one direction is usually a compromise the other way.</p></div>
+  <div><h3>Reading the diagram</h3><p>Time runs left to right, distance runs up. Each signal is a horizontal bar of green, yellow and red. Your car draws a line whose slope is your speed; a flat stretch is time stopped. The shaded strip is the green band: every car inside it at your speed makes every light.</p></div>
+  <div><h3>What this model leaves out</h3><p>One car on an empty street, a fixed 60 s cycle (your green time, 4 s yellow, red for the rest), 6 ft/s² acceleration and 10 ft/s² braking. Faster speeds get a longer run-up so you can still stop for the first light. Your driver is a regular who reads the cross street: they only brake for a red that will still be red when they get there. Real corridors carry traffic both ways, and a perfect wave one direction is usually a compromise the other way.</p></div>
  </div>
 </section>
 <footer class="band"><div class="morse" id="m2" aria-label="Morse code for 73, best regards"></div><p>Sheet GW-1 of the Andrew on Traffic lab. Drawn from a notebook sketch.</p></footer>
@@ -163,17 +165,17 @@ const MORSE={E:'.',G:'--.',N:'-.',R:'.-.',3:'...--',7:'--...'};
 const morse=(el,w)=>{el.innerHTML=[...w].map(c=>[...MORSE[c]].map(x=>`<i class="${x==='.'?'d':'h'}"></i>`).join('')+'<i class="g"></i>').join('')};
 morse($('#m1'),'GREEN');morse($('#m2'),'73');
 
-const CYC=60,GRN=26,YEL=4,EXIT=450,LEAD=3.77,ACC=6,DEC=10;
+const CYC=60,YEL=4,EXIT=450,LEAD=3.77,ACC=6,DEC=10;
 const COL={G:'#3ee08f',Y:'#ffc23d',R:'#ff5a4a'},INK='#eaf3ff',DIM='#a9c3e3',LINE='rgba(220,236,255,.55)';
-const P={mph:35,off:8,sp:400};
+const P={mph:35,off:8,sp:400,g:26,n:4};
 const fps=m=>m*5280/3600, mphOf=f=>f*3600/5280;
 const mod=(a,b)=>((a%b)+b)%b;
 const app=()=>Math.max(450,fps(P.mph)**2/(2*DEC)+150);
 const g1=()=>app()/fps(P.mph)-LEAD;
-const xs=()=>[0,1,2,3].map(i=>app()+i*P.sp);
-const total=()=>xs()[3]+EXIT;
+const xs=()=>Array.from({length:P.n},(_,i)=>app()+i*P.sp);
+const total=()=>xs()[P.n-1]+EXIT;
 const gs=i=>g1()+i*P.off;
-const state=(i,t)=>{const u=mod(t-gs(i),CYC);return u<GRN?'G':u<GRN+YEL?'Y':'R'};
+const state=(i,t)=>{const u=mod(t-gs(i),CYC);return u<P.g?'G':u<P.g+YEL?'Y':'R'};
 const f1=(n,d=1)=>n.toFixed(d);
 
 let run=null,ghost=null,playing=false,tNow=0,pb=2,autoUsed=false,lastClean=null,last=0;
@@ -183,10 +185,10 @@ let BEST=null;try{BEST=JSON.parse(localStorage.getItem('gw-best')||'null')}catch
 function simulate(){
  const v0=fps(P.mph),X=xs(),L=total(),dt=0.02;
  let x=0,v=v0,t=0,next=0,halted=false;
- const tr=[[0,0,v0]],commit=[0,0,0,0],sig=X.map(()=>({stop:false,slow:false,wait:0,minv:v0,cross:0,st:'G'}));
+ const tr=[[0,0,v0]],commit=X.map(()=>0),sig=X.map(()=>({stop:false,slow:false,wait:0,minv:v0,cross:0,st:'G'}));
  while(x<L&&t<900){
   let vAllow=v0;
-  if(next<4){
+  if(next<P.n){
    const d=X[next]-x,s=state(next,t);
    if(s==='G')commit[next]=0;
    else{
@@ -197,7 +199,7 @@ function simulate(){
   }
   v=v>vAllow?vAllow:Math.min(vAllow,v+ACC*dt);
   x+=v*dt;t+=dt;
-  if(next<4){
+  if(next<P.n){
    const g=sig[next];g.minv=Math.min(g.minv,v);
    if(v<1.5){if(!halted){g.stop=true;halted=true}g.wait+=dt}else if(v>5)halted=false;
    if(x>=X[next]){g.cross=t;g.st=state(next,t);g.ran=g.st==='R';g.slow=!g.stop&&g.minv<0.9*v0;next++}
@@ -213,11 +215,11 @@ function band(){
  const v0=fps(P.mph),d=P.sp/v0,out=[];
  for(let k=0;k<4;k++){
   let a=null;const s0=g1()+k*CYC;
-  for(let tau=s0;tau<=s0+GRN+1e-9;tau+=0.05){
-   let ok=true;for(let i=0;i<4;i++)if(state(i,tau+i*d+1e-6)!=='G'){ok=false;break}
+  for(let tau=s0;tau<=s0+P.g+1e-9;tau+=0.05){
+   let ok=true;for(let i=0;i<P.n;i++)if(state(i,tau+i*d+1e-6)!=='G'){ok=false;break}
    if(ok){if(a===null)a=tau}else if(a!==null){out.push([a,tau-0.05]);a=null}
   }
-  if(a!==null)out.push([a,s0+GRN]);
+  if(a!==null)out.push([a,s0+P.g]);
  }
  return out.filter(b=>b[1]-b[0]>0.04);
 }
@@ -244,7 +246,7 @@ function drawRoad(){
   c.fillStyle='#062142';c.strokeStyle=INK;c.fillRect(hx,hy,16,46);c.strokeRect(hx,hy,16,46);
   c.beginPath();c.moveTo(hx+8,hy+46);c.lineTo(hx+8,ry-rh/2);c.stroke();
   ['R','Y','G'].forEach((k,j)=>{c.beginPath();c.arc(hx+8,hy+8+j*15,5.2,0,7);c.fillStyle=s===k?COL[k]:'#123457';c.fill();if(s===k){c.shadowColor=COL[k];c.shadowBlur=12;c.fill();c.shadowBlur=0}});
-  c.fillStyle=DIM;c.textAlign='left';c.fillText('S'+(i+1),hx+20,hy+12);
+  c.fillStyle=DIM;c.textAlign='left';if(P.sp*sx>=34)c.fillText('S'+(i+1),hx+20,hy+12);
   if(run&&P.sp*sx>=70){const g=run.sig[i];if(pos[1]>=x){c.fillStyle=g.stop?COL.R:g.slow?COL.Y:COL.G;c.fillStyle=g.ran?COL.R:c.fillStyle;c.fillText(g.ran?'ran the red!':g.stop?'stopped':g.slow?'slowed':'made it',hx+20,hy+28)}}
  });
  // dimension line S1-S2
@@ -297,7 +299,7 @@ const draw=()=>{drawRoad();drawTSD()};
 
 /* ---------- controls ---------- */
 function readouts(){
- $('#o-mph').textContent=P.mph+' mph';$('#o-off').textContent=f1(P.off)+' s';$('#o-sp').textContent=P.sp+' ft';
+ $('#o-mph').textContent=P.mph+' mph';$('#o-off').textContent=f1(P.off)+' s';$('#o-sp').textContent=P.sp+' ft';$('#o-g').textContent=P.g+' s';$('#o-n').textContent=P.n;
  const v=fps(P.mph),need=P.sp/v,wave=P.off>0?mphOf(P.sp/P.off):Infinity;
  $('#math').innerHTML=`<span class="k">${P.mph} mph × 5280 ÷ 3600</span><b>${f1(v)} ft/s</b>
  <span class="k">Offset you need: ${P.sp} ÷ ${f1(v)}</span><b>${f1(need)} s</b>
@@ -306,7 +308,7 @@ function readouts(){
 function setP(k,val,fromUser){
  const prev={...P};P[k]=val;
  if(k!=='off'&&fromUser)autoUsed=false;
- $('#'+k).value=val;readouts();
+ $('#'+k).value=val;readouts();if(k==='n')blankSigs();
  if(run&&run.done)ghost=run;
  run=null;playing=false;tNow=0;$('#go').textContent='Drive';
  if(k==='mph'&&lastClean&&lastClean.P.off===P.off&&lastClean.P.sp===P.sp&&prev.mph===lastClean.P.mph)
@@ -314,7 +316,7 @@ function setP(k,val,fromUser){
  else $('#cap').textContent=`Ready. Press Drive. Signal 1 starts red and turns green ${f1(g1())} s in.`;
  draw();
 }
-['mph','off','sp'].forEach(k=>$('#'+k).addEventListener('input',e=>setP(k,+e.target.value,true)));
+['mph','off','sp','g','n'].forEach(k=>$('#'+k).addEventListener('input',e=>setP(k,+e.target.value,true)));
 $('#auto').addEventListener('click',()=>{const o=Math.round(mod(P.sp/fps(P.mph),CYC)*10)/10;autoUsed=true;setP('off',o,false);$('#cap').textContent=`Auto-timed: offset = ${P.sp} ft ÷ ${f1(fps(P.mph))} ft/s = ${f1(o)} s. The wave now rolls at your speed.`});
 $$('[data-pb]').forEach(b=>b.addEventListener('click',()=>{pb=+b.dataset.pb;$$('[data-pb]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
 $('#reset').addEventListener('click',()=>{if(run&&run.done)ghost=run;run=null;playing=false;tNow=0;$('#go').textContent='Drive';$('#cap').textContent='Ready. Press Drive. Signal 1 starts red.';draw()});
@@ -327,7 +329,7 @@ $('#go').addEventListener('click',()=>{
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.target.closest('button,input,textarea,select'))return;e.preventDefault();$('#go').click()});
 function liveCap(){
  const q=posAt(run,tNow),X=xs();let i=X.findIndex(x=>x>q[1]);
- if(i<0){$('#cap').textContent='Past signal 4, rolling out.';return}
+ if(i<0){$('#cap').textContent=`Past signal ${P.n}, rolling out.`;return}
  const s=state(i,tNow),d=Math.round(X[i]-q[1]);
  $('#cap').textContent=q[2]<1.5?`Stopped at signal ${i+1}. Waiting for green…`:`Signal ${i+1} is ${s==='G'?'green':s==='Y'?'yellow':'red'}, ${d} ft ahead.`;
 }
@@ -343,9 +345,9 @@ function tick(now){
 /* ---------- scoring ---------- */
 const CHS=[
  {id:'ton',n:'The ton',d:'Ride a perfect green wave at 100 mph. Your offsets will be tiny.',ok:r=>r.P.mph>=100&&r.stops===0&&!r.sig.some(g=>g.ran)},
- {id:'wave',n:'Ride the wave',d:'Make all four greens with zero stops.',ok:r=>r.stops===0&&!r.sig.some(g=>g.ran)},
+ {id:'wave',n:'Ride the wave',d:'Make every green with zero stops.',ok:r=>r.stops===0&&!r.sig.some(g=>g.ran)},
  {id:'exact',n:'Not a second wasted',d:'Finish within half a second of the ideal travel time.',ok:r=>r.T-r.ideal<0.5},
- {id:'red',n:'Red wave',d:'Time it so badly you stop at every single light.',ok:r=>r.stops===4},
+ {id:'red',n:'Red wave',d:'With 4 or more signals, time it so badly you stop at every single light.',ok:r=>r.stops===r.P.n&&r.P.n>=4},
  {id:'break',n:'Break the wave',d:'Keep the sketch timing (8 s, 400 ft), speed up to 45 mph or more, and get caught by a light.',ok:r=>r.P.off===8&&r.P.sp===400&&r.P.mph>=45&&r.sig.some(g=>g.stop||g.slow)},
  {id:'hand',n:'Retime it by hand',d:'At 45 mph or more, make every green with no Auto-time help.',ok:r=>r.P.mph>=45&&r.stops===0&&!r.auto},
  {id:'long',n:'Long blocks',d:'Spacing of 800 ft or more, zero stops, no Auto-time.',ok:r=>r.P.sp>=800&&r.stops===0&&!r.auto}
@@ -357,8 +359,8 @@ function finish(r){
  const delay=r.T-r.ideal,wave=r.P.off>0?mphOf(r.P.sp/r.P.off):Infinity;
  const ran=r.sig.filter(g=>g.ran).length;
  let stars=ran?0:r.stops===0?(delay<0.5?3:2):r.stops===1?1:0;
- const name=ran?'Ran a red':r.stops===4?'Red wave':r.stops===0?(delay<0.5?'Green wave':'Close call'):r.stops===1?'One stop':r.stops+' stops';
- $('#grade').innerHTML=`<div class="big" style="color:${r.stops===0?'var(--grn)':r.stops===4?'var(--red)':'var(--amb)'}">${name}</div>
+ const name=ran?'Ran a red':r.stops===r.P.n?'Red wave':r.stops===0?(delay<0.5?'Green wave':'Close call'):r.stops===1?'One stop':r.stops+' stops';
+ $('#grade').innerHTML=`<div class="big" style="color:${r.stops===0?'var(--grn)':r.stops===r.P.n?'var(--red)':'var(--amb)'}">${name}</div>
   <div class="stars" aria-label="${stars} of 3 stars">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
   <div class="figsx"><div><b>${f1(r.T)} s</b>travel time</div><div><b>+${f1(Math.max(0,delay))} s</b>lost to signals</div><div><b>${r.stops}</b>stops</div></div>
   ${BEST?`<p style="color:var(--dim);margin:12px 0 0;font-size:14px">Best clean run so far: ${BEST.n}.</p>`:''}`;
@@ -368,7 +370,7 @@ function finish(r){
  const first=r.sig.findIndex(g=>g.stop||g.slow);
  if(ran)msg=`You blew through ${ran} red light${ran>1?'s':''}. At ${r.P.mph} mph you need ${Math.round(fps(r.P.mph)**2/(2*DEC))} ft to stop, so by the time the yellow came on you were already committed. This is why real corridors are timed for the speed limit, not for the fastest driver.`;
  else if(r.stops===0&&delay<0.5)msg=`Green wave. The lights opened just ahead of you all the way down. The wave rolls at ${isFinite(wave)?f1(wave,0):'∞'} mph and you drove ${r.P.mph}. Now push the speed slider and watch the band on the diagram tilt away from your line.`;
- else if(r.stops===4)msg=`Red wave: stopped at all four. The offsets are working against you. The ideal offset for ${r.P.mph} mph is ${f1(r.P.sp/fps(r.P.mph))} s.`;
+ else if(r.stops===r.P.n)msg=`Red wave: stopped at all ${r.P.n}. The offsets are working against you. The ideal offset for ${r.P.mph} mph is ${f1(r.P.sp/fps(r.P.mph))} s.`;
  else{
   const g=r.sig[first],faster=r.P.mph>wave;
   msg=`Trouble at signal ${first+1}: you ${g.stop?'stopped for '+f1(g.wait)+' s':'had to slow to '+Math.round(mphOf(g.minv))+' mph'}. `+
@@ -385,8 +387,8 @@ function finish(r){
 }
 
 $('#grade').innerHTML='<div class="big" style="color:var(--dim)">Waiting at the start</div><div class="stars">☆☆☆</div>';
-$('#sigs').innerHTML=[1,2,3,4].map(i=>`<div class="sig"><span class="nm">S${i}</span><span class="tr"></span><span>–</span></div>`).join('');
-readouts();renderCH();
+const blankSigs=()=>$('#sigs').innerHTML=Array.from({length:P.n},(_,i)=>i+1).map(i=>`<div class="sig"><span class="nm">S${i}</span><span class="tr"></span><span>–</span></div>`).join('');
+blankSigs();readouts();renderCH();
 $('#cap').textContent=`Press Drive. Signal 1 starts red and turns green ${f1(g1())} s in, just before you get there.`;
 const ro=new ResizeObserver(draw);ro.observe($('#road'));ro.observe($('#tsd'));
 document.fonts&&document.fonts.ready.then(draw);
