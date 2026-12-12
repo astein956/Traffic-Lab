@@ -102,7 +102,7 @@ footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
  <button class="btn go" id="go">Drive</button>
  <button class="btn auto" id="auto">Auto-time</button>
  <button class="btn" id="mode" aria-pressed="false">You drive</button>
- <button class="btn ped gas" id="gas" hidden>Hold to GO</button>
+ <button class="btn ped gas" id="gas">Hold to GO</button>
  <button class="btn ped brk" id="brk" hidden>Brake</button>
  <span class="pbs" role="group" aria-label="Playback speed">
   <button class="btn" data-pb="1" aria-pressed="false">1×</button>
@@ -338,13 +338,13 @@ $('#go').addEventListener('click',()=>{
 let manual=false,gasOn=false,brkOn=false;
 try{manual=localStorage.getItem('gw-manual')==='1'}catch(e){}
 function setMode(m){manual=m;try{localStorage.setItem('gw-manual',m?'1':'0')}catch(e){}
- $('#mode').setAttribute('aria-pressed',m);if(m)$('[data-pb="1"]').click();$('#gas').hidden=!m;$('#brk').hidden=true;
+ $('#mode').setAttribute('aria-pressed',m);if(m)$('[data-pb="1"]').click();$('#brk').hidden=true;
  $('#kb').textContent=m?'Hold GO, the space bar or ↑ to drive. Let go to slow down.':'Space bar drives too';
  if(run&&run.done)ghost=run;run=null;playing=false;sndOff();tNow=0;$('#go').textContent='Drive';
  $('#cap').textContent=m?'You drive. Hold GO (or the space bar) to speed up to the speed limit. Let go and the car slows to a stop. The lights start when you first press GO.':'Auto driver. Press Drive and watch.';draw()}
 $('#mode').addEventListener('click',()=>setMode(!manual));
 const pedal=(id,set)=>{const b=$('#'+id),on=v=>{set(v);b.classList.toggle('on',v)};
- b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);on(true);if(manual&&!playing&&(!run||run.done)&&id==='gas')$('#go').click()});
+ b.addEventListener('pointerdown',e=>{e.preventDefault();if(id==='gas'&&!manual)setMode(true);b.setPointerCapture?.(e.pointerId);on(true);if(manual&&!playing&&(!run||run.done)&&id==='gas')$('#go').click()});
  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>on(false)));
  b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();on(true)}});b.addEventListener('keyup',()=>on(false));
  return on};
