@@ -103,6 +103,7 @@ footer{color:var(--dim);font-size:14px;border-top:1.5px solid var(--line)}
   <button class="btn" data-pb="4" aria-pressed="false">4×</button>
  </span>
  <button class="btn" id="reset">Reset</button>
+ <button class="btn" id="snd" aria-pressed="true">Sound on</button>
  <span class="kb">Space bar drives too</span>
 </div></div>
 <div class="band" style="padding-top:0">
@@ -310,7 +311,7 @@ function setP(k,val,fromUser){
  if(k!=='off'&&fromUser)autoUsed=false;
  $('#'+k).value=val;readouts();if(k==='n')blankSigs();
  if(run&&run.done)ghost=run;
- run=null;playing=false;tNow=0;$('#go').textContent='Drive';
+ run=null;playing=false;sndOff();tNow=0;$('#go').textContent='Drive';
  if(k==='mph'&&lastClean&&lastClean.P.off===P.off&&lastClean.P.sp===P.sp&&prev.mph===lastClean.P.mph)
   $('#cap').textContent=`You changed the speed to ${P.mph} mph but left the signals alone. The wave still rolls at ${f1(mphOf(P.sp/P.off),0)} mph. Drive it and see what happens.`;
  else $('#cap').textContent=`Ready. Press Drive. Signal 1 starts red and turns green ${f1(g1())} s in.`;
@@ -319,11 +320,11 @@ function setP(k,val,fromUser){
 ['mph','off','sp','g','n'].forEach(k=>$('#'+k).addEventListener('input',e=>setP(k,+e.target.value,true)));
 $('#auto').addEventListener('click',()=>{const o=Math.round(mod(P.sp/fps(P.mph),CYC)*10)/10;autoUsed=true;setP('off',o,false);$('#cap').textContent=`Auto-timed: offset = ${P.sp} ft ÷ ${f1(fps(P.mph))} ft/s = ${f1(o)} s. The wave now rolls at your speed.`});
 $$('[data-pb]').forEach(b=>b.addEventListener('click',()=>{pb=+b.dataset.pb;$$('[data-pb]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
-$('#reset').addEventListener('click',()=>{if(run&&run.done)ghost=run;run=null;playing=false;tNow=0;$('#go').textContent='Drive';$('#cap').textContent='Ready. Press Drive. Signal 1 starts red.';draw()});
+$('#reset').addEventListener('click',()=>{if(run&&run.done)ghost=run;run=null;playing=false;sndOff();tNow=0;$('#go').textContent='Drive';$('#cap').textContent='Ready. Press Drive. Signal 1 starts red.';draw()});
 $('#go').addEventListener('click',()=>{
- if(playing){playing=false;$('#go').textContent='Resume';return}
+ if(playing){playing=false;sndOff();$('#go').textContent='Resume';return}
  if(!run||run.done){if(run&&run.done)ghost=run;run=simulate();tNow=0}
- playing=true;$('#go').textContent='Pause';last=performance.now();requestAnimationFrame(tick);
+ sndInit();playing=true;$('#go').textContent='Pause';last=performance.now();requestAnimationFrame(tick);
 });
 
 document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.repeat||e.target.closest('button,input,textarea,select'))return;e.preventDefault();$('#go').click()});
@@ -333,12 +334,48 @@ function liveCap(){
  const s=state(i,tNow),d=Math.round(X[i]-q[1]);
  $('#cap').textContent=q[2]<1.5?`Stopped at signal ${i+1}. Waiting for green…`:`Signal ${i+1} is ${s==='G'?'green':s==='Y'?'yellow':'red'}, ${d} ft ahead.`;
 }
+/* ---------- sound: engine + brakes, synthesized with Web Audio ---------- */
+let AC=null,SN=null,soundOn=true,pv=null;
+try{soundOn=localStorage.getItem('gw-snd')!=='off'}catch(e){}
+function sndInit(){
+ if(!soundOn)return;
+ try{
+  if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();
+   const out=AC.createGain();out.gain.value=0.9;out.connect(AC.destination);
+   const eg=AC.createGain();eg.gain.value=0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=600;lp.Q.value=4;
+   const o1=AC.createOscillator(),o2=AC.createOscillator();o1.type='sawtooth';o2.type='square';o2.detune.value=-1200;
+   const g2=AC.createGain();g2.gain.value=.5;o1.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(eg);eg.connect(out);o1.start();o2.start();
+   const buf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),dd=buf.getChannelData(0);for(let i=0;i<dd.length;i++)dd[i]=Math.random()*2-1;
+   const nz=AC.createBufferSource();nz.buffer=buf;nz.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=1.2;
+   const bg=AC.createGain();bg.gain.value=0;nz.connect(bp);bp.connect(bg);bg.connect(out);nz.start();
+   const sq=AC.createOscillator();sq.type='triangle';sq.frequency.value=2100;const sg=AC.createGain();sg.gain.value=0;sq.connect(sg);sg.connect(out);sq.start();
+   SN={o1,o2,lp,eg,bg,sg,sq};
+  }
+  if(AC.state==='suspended')AC.resume();
+ }catch(e){SN=null}
+}
+function snd(v,a){
+ if(!SN||!soundOn)return;const t=AC.currentTime,k=0.06;
+ const gear=v<22?v/22:v<50?(v-22)/28:v<85?(v-50)/35:(v-85)/60;
+ const rpm=45+gear*70+Math.min(v,150)*0.35+(a>1?12:0);
+ SN.o1.frequency.setTargetAtTime(rpm,t,k);SN.o2.frequency.setTargetAtTime(rpm,t,k);
+ SN.lp.frequency.setTargetAtTime(a>1?1400:a<-1?380:750,t,.12);
+ SN.eg.gain.setTargetAtTime(v<1?0.03:a>1?0.16:a<-1?0.05:0.09,t,.1);
+ const braking=a<-3&&v>1;
+ SN.bg.gain.setTargetAtTime(braking?Math.min(0.09,0.02+(-a)*0.006):0,t,.05);
+ SN.sg.gain.setTargetAtTime(braking&&v<18?0.035:0,t,.05);SN.sq.frequency.setTargetAtTime(1900+v*20,t,.1);
+}
+function sndOff(){pv=null;if(!SN)return;const t=AC.currentTime;[SN.eg,SN.bg,SN.sg].forEach(g=>g.gain.setTargetAtTime(0,t,.05))}
+$('#snd').setAttribute('aria-pressed',soundOn);$('#snd').textContent=soundOn?'Sound on':'Sound off';
+$('#snd').addEventListener('click',()=>{soundOn=!soundOn;try{localStorage.setItem('gw-snd',soundOn?'on':'off')}catch(e){}
+ $('#snd').setAttribute('aria-pressed',soundOn);$('#snd').textContent=soundOn?'Sound on':'Sound off';if(soundOn)sndInit();else sndOff()});
 function tick(now){
  if(!playing||!run)return;
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  tNow=reduce?run.T:Math.min(run.T,tNow+(now-last)/1000*pb);last=now;
  liveCap();draw();
- if(tNow>=run.T){playing=false;run.done=true;$('#go').textContent='Drive again';finish(run);return}
+ {const q=posAt(run,tNow);const a=pv&&tNow>pv[0]?(q[2]-pv[1])/(tNow-pv[0]):0;if(!pv||tNow-pv[0]>0.15||tNow<pv[0]){snd(q[2],a);pv=[tNow,q[2]]}}
+ if(tNow>=run.T){playing=false;sndOff();run.done=true;$('#go').textContent='Drive again';finish(run);return}
  requestAnimationFrame(tick);
 }
 
